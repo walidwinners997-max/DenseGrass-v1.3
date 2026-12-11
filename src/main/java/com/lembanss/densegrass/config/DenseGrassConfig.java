@@ -12,36 +12,45 @@ public class DenseGrassConfig {
     private static final File FILE = new File(FabricLoader.getInstance().getConfigDir().toFile(), "densegrass.json");
     public static DenseGrassConfig INSTANCE = new DenseGrassConfig();
 
-    public enum GrassStyle { CLASSIC_BLADES, WILD_MEADOW, RIBBON_FUR, PRISMATIC_3D }
+    public enum GrassStyle { CLASSIC_BLADES, WILD_MEADOW, RIBBON_FUR, PRISMATIC_3D, TWIN_SPIKES }
+    public enum MovementStyle { SOFT_CARPET, GENTLE_BREEZE, OCEAN_WAVES, STORMY_GUSTS }
 
+    // 1. Style Grass
     public boolean enabled = true;
-    public GrassStyle grassStyle = GrassStyle.PRISMATIC_3D;
-    public int grassDensity = 24;
-    public int grassHeightPct = 95;
-    public int heightVariationPct = 45;
-    public int grassThicknessPct = 100;
-    public int spreadAnglePct = 55;
+    public GrassStyle grassStyle = GrassStyle.RIBBON_FUR;
+
+    // 2. Color Grass
     public int grassBrightnessPct = 100;
     public int rootShadowPct = 55;
-    public int colorVariationPct = 20;
-    public int sheenIntensityPct = 75;
+    public int colorVariationPct = 25;
+    public int sheenIntensityPct = 80;
     public boolean customTipColorEnabled = false;
     public int customTipColor = 0xE6D87A;
-        public int tipColorBlendPct = 65;
-
+    public int tipColorBlendPct = 65;
     public boolean snowyFrostTips = true;
 
+    // 3. Physical Grass
+    public boolean entityPhysics = true;
+    public int pushForcePct = 110;
+    public int pushRadiusPct = 100;
+    public int flattenDepthPct = 60;
+    public boolean growOnDirt = false;
+
+    // 4. Grass Movements
+    public MovementStyle movementStyle = MovementStyle.SOFT_CARPET;
     public int windSpeedPct = 100;
-    public int windStrengthPct = 85;
+    public int windStrengthPct = 90;
     public int windDirection = 45;
     public int waveScalePct = 100;
     public boolean enableParticles = true;
-    public boolean entityPhysics = true;
-    public int pushForcePct = 105;
-    public int pushRadiusPct = 100;
 
+    // 5. Grass Customization (Up to 1000%)
+    public int grassDensity = 24;
+    public int grassHeightPct = 100;
+    public int heightVariationPct = 45;
+    public int grassThicknessPct = 100;
+    public int spreadAnglePct = 55;
     public int renderChunks = 3;
-    public boolean growOnDirt = false;
 
     public static void load() {
         if (FILE.exists()) {
