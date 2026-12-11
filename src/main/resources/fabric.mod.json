@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "densegrass",
+  "version": "${version}",
+  "name": "Dense Grass for LembanSs",
+  "description": "High-performance 3D procedural grass with radial physics and sunlit wind waves.",
+  "authors": ["LemonSs"],
+  "contact": {},
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.lembanss.densegrass.DenseGrassClient"],
+    "modmenu": ["com.lembanss.densegrass.config.ModMenuIntegration"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*",
+    "cloth-config": "*"
+  }
+}
