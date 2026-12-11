@@ -12,7 +12,7 @@ public class DenseGrassConfig {
     private static final File FILE = new File(FabricLoader.getInstance().getConfigDir().toFile(), "densegrass.json");
     public static DenseGrassConfig INSTANCE = new DenseGrassConfig();
 
-    public enum GrassStyle { CLASSIC_BLADES, WILD_MEADOW, RIBBON_FUR, PRISMATIC_3D, TWIN_SPIKES }
+        public enum GrassStyle { VELVET_TUFTS, CLASSIC_BLADES, WILD_MEADOW, RIBBON_FUR, PRISMATIC_3D, TWIN_SPIKES }
     public enum MovementStyle { SOFT_CARPET, GENTLE_BREEZE, OCEAN_WAVES, STORMY_GUSTS }
 
     // 1. Style Grass
