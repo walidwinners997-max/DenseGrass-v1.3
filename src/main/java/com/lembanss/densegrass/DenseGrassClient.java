@@ -279,20 +279,21 @@ public class DenseGrassClient implements ClientModInitializer {
             float mix = MathHelper.clamp((heightVar + cfg.shortTuftRatioPct * 0.01f) * 0.5f, 0.0f, 1.0f);
             float rawHeight = MathHelper.lerp(mix, 1.0f, 0.14f + (float) Math.pow(hRand, 1.0f + mix * 2.5f) * 1.15f) * heightScale;
 
-            float angle = fastHashFloat(s + 668265263) * 6.2831855f;
+                        float angle = fastHashFloat(s + 668265263) * 6.2831855f;
             float dirX = MathHelper.cos(angle), dirZ = MathHelper.sin(angle);
-            // تقوّس وتمايل مستقل وعشوائي لكل شعيرة على حدة
-            float naturalArch = (0.28f + spread * 0.85f + fastHashFloat(s + 91234567) * 0.55f) * rawHeight;
-            float bladePhase = time * (2.1f + fastHashFloat(s + 445566) * 1.8f) + bx * 2.3f + bz * 2.7f + i * 1.7f;
-            float bladeFlutter = (0.14f + fastHashFloat(s + 889900) * 0.16f) * wStrength;
-            float indSwayX = MathHelper.sin(bladePhase) * bladeFlutter + MathHelper.cos(bladePhase * 0.63f) * (bladeFlutter * 0.5f);
-            float indSwayZ = MathHelper.cos(bladePhase * 1.12f) * bladeFlutter + MathHelper.sin(bladePhase * 0.57f) * (bladeFlutter * 0.5f);
+            // ميلان خفيف جداً للأعلى بدون تشابك عشوائي
+            float naturalArch = (0.04f + spread * 0.22f + fastHashFloat(s + 91234567) * 0.08f) * rawHeight;
+            // تمايل ناعم ومتناغم مع اتجاه الرياح بتوقيت متدرج لكل شعيرة
+            float bladeWave = MathHelper.sin(time * 2.2f - (bx * windDirX + bz * windDirZ) * 1.4f + fastHashFloat(s + 445566) * 1.6f);
+            float bladeFlutter = (0.05f + fastHashFloat(s + 889900) * 0.06f) * wStrength;
+            float indSwayX = windDirX * (bladeWave * bladeFlutter) - windDirZ * (bladeWave * bladeFlutter * 0.25f);
+            float indSwayZ = windDirZ * (bladeWave * bladeFlutter) + windDirX * (bladeWave * bladeFlutter * 0.25f);
 
             float heightSq = rawHeight * rawHeight;
             float swayX = dirX * naturalArch + (clumpSwayX + indSwayX) * heightSq;
             float swayZ = dirZ * naturalArch + (clumpSwayZ + indSwayZ) * heightSq;
-            float totalBend = Math.abs(swayX) + Math.abs(swayZ);
-            float tipY = by + Math.max(0.05f, rawHeight - (totalBend * 0.28f + clumpDrop * heightSq));
+            float totalBend = MathHelper.sqrt(swayX * swayX + swayZ * swayZ);
+            float tipY = by + Math.max(0.06f, rawHeight - (totalBend * 0.24f + clumpDrop * heightSq));
             float dx = dirX * baseWidth, dz = dirZ * baseWidth;
 
             if (style == GrassStyle.VELVET_TUFTS) {
