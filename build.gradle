@@ -8,8 +8,9 @@ group = project.maven_group
 
 repositories {
     maven { url = 'https://' + 'maven.' + 'shedaniel.me/' }
-    maven { url = 'https://' + 'maven.' + 'https://terraformersmc.com' }
+    maven { url = 'https://' + 'maven.' + 'terraformersmc.com' }
 }
+
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
