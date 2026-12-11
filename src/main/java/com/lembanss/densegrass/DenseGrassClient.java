@@ -2,6 +2,7 @@ package com.lembanss.densegrass;
 
 import com.lembanss.densegrass.config.DenseGrassConfig;
 import com.lembanss.densegrass.config.DenseGrassConfig.GrassStyle;
+import com.lembanss.densegrass.config.DenseGrassConfig.MovementStyle;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
@@ -169,23 +170,28 @@ public class DenseGrassClient implements ClientModInitializer {
         int baseSeed = (bxInt * 73856093) ^ (byInt * 19349663) ^ (bzInt * 83492791);
         int baseColor = getCachedGrassColor(world, pos);
         float shade = cfg.grassBrightnessPct * 0.01f;
-        float rBase = MathHelper.clamp((((baseColor >> 16) & 0xFF) * 0.003921569f) * shade, 0.10f, 0.72f);
-        float gBase = MathHelper.clamp((((baseColor >> 8) & 0xFF) * 0.003921569f) * shade, 0.22f, 0.92f);
-        float bBase = MathHelper.clamp(((baseColor & 0xFF) * 0.003921569f) * shade, 0.06f, 0.55f);
+        float rBase = MathHelper.clamp((((baseColor >> 16) & 0xFF) * 0.003921569f) * shade, 0.05f, 0.90f);
+        float gBase = MathHelper.clamp((((baseColor >> 8) & 0xFF) * 0.003921569f) * shade, 0.10f, 0.98f);
+        float bBase = MathHelper.clamp(((baseColor & 0xFF) * 0.003921569f) * shade, 0.03f, 0.75f);
 
         GrassStyle style = cfg.grassStyle;
+        MovementStyle moveStyle = cfg.movementStyle;
         int blades = Math.max(1, cfg.grassDensity);
-        if (style == GrassStyle.WILD_MEADOW || style == GrassStyle.RIBBON_FUR || style == GrassStyle.PRISMATIC_3D) blades = Math.max(1, (int) (blades * 0.70f));
+        if (style == GrassStyle.PRISMATIC_3D || style == GrassStyle.TWIN_SPIKES) blades = Math.max(1, (int) (blades * 0.65f));
         float lodMult = distSq > 2304 ? 2.15f : (distSq > 484 ? 1.55f : 1.0f);
         if (distSq > 2304) blades = Math.max(4, blades >> 2); else if (distSq > 484) blades = Math.max(6, blades >> 1);
 
-        float baseWidth = (style == GrassStyle.RIBBON_FUR || style == GrassStyle.PRISMATIC_3D ? 0.072f : 0.048f) * (cfg.grassThicknessPct * 0.01f) * lodMult;
+        float styleWidthMult = (style == GrassStyle.RIBBON_FUR) ? 1.85f : (style == GrassStyle.PRISMATIC_3D ? 1.55f : (style == GrassStyle.CLASSIC_BLADES ? 0.65f : 1.0f));
+        float baseWidth = 0.048f * styleWidthMult * (cfg.grassThicknessPct * 0.01f) * lodMult;
         float heightScale = cfg.grassHeightPct * 0.01f;
         float heightVar = MathHelper.clamp(cfg.heightVariationPct * 0.01f, 0.0f, 1.0f);
-        float spread = MathHelper.clamp(cfg.spreadAnglePct * 0.01f, 0.0f, 1.0f);
-        float shadow = MathHelper.clamp(cfg.rootShadowPct * 0.01f, 0.2f, 1.0f);
+        float spread = cfg.spreadAnglePct * 0.01f;
+        if (style == GrassStyle.WILD_MEADOW) spread *= 1.45f;
+        if (style == GrassStyle.CLASSIC_BLADES) spread *= 0.45f;
+
+        float shadow = MathHelper.clamp(cfg.rootShadowPct * 0.01f, 0.1f, 1.0f);
         float rBot = rBase * shadow, gBot = gBase * (shadow + 0.05f), bBot = bBase * shadow;
-        float rTopBase = Math.min(1f, rBase * 1.10f), gTopBase = Math.min(1f, gBase * 1.14f), bTopBase = Math.min(1f, bBase * 1.08f);
+        float rTopBase = Math.min(1f, rBase * 1.12f), gTopBase = Math.min(1f, gBase * 1.16f), bTopBase = Math.min(1f, bBase * 1.08f);
 
         if (cfg.customTipColorEnabled && cfg.tipColorBlendPct > 0) {
             float blend = MathHelper.clamp(cfg.tipColorBlendPct * 0.01f, 0.0f, 1.0f);
@@ -199,25 +205,40 @@ public class DenseGrassClient implements ClientModInitializer {
         }
 
         float by = byInt + 1.0f;
-        float pushPower = MathHelper.clamp(cfg.pushForcePct * 0.01f, 0.3f, 2.0f);
-        float pushRad = 1.5f * MathHelper.clamp(cfg.pushRadiusPct * 0.01f, 0.5f, 2.0f);
+        float pushPower = cfg.pushForcePct * 0.01f;
+        float pushRad = 1.5f * (cfg.pushRadiusPct * 0.01f);
         float pushRadSq = pushRad * pushRad;
-        float freqScale = 1.0f / Math.max(0.25f, cfg.waveScalePct * 0.01f);
-        float colorVar = MathHelper.clamp(cfg.colorVariationPct * 0.01f, 0.0f, 0.6f);
-        float sheenPower = MathHelper.clamp(cfg.sheenIntensityPct * 0.01f, 0.0f, 1.5f);
+        float flattenMult = cfg.flattenDepthPct * 0.01f;
+        float freqScale = 1.0f / Math.max(0.15f, cfg.waveScalePct * 0.01f);
+        float colorVar = MathHelper.clamp(cfg.colorVariationPct * 0.01f, 0.0f, 1.0f);
+        float sheenPower = cfg.sheenIntensityPct * 0.01f;
         float clumpCenterX = bxInt + 0.5f, clumpCenterZ = bzInt + 0.5f, clumpSwayX = 0f, clumpSwayZ = 0f, clumpDrop = 0f;
         float rTip = rTopBase, gTip = gTopBase, bTip = bTopBase;
-
         for (int i = 0; i < blades; i++) {
             int s = baseSeed + i * 1664525;
             if ((i & 3) == 0) {
                 int clumpSeed = baseSeed + (i >> 2) * 97531;
                 clumpCenterX = bxInt + 0.15f + fastHashFloat(clumpSeed) * 0.70f;
                 clumpCenterZ = bzInt + 0.15f + fastHashFloat(clumpSeed + 54321) * 0.70f;
-                float curve = MathHelper.sin(clumpCenterZ * 0.20f * freqScale + time * 0.42f) * 3.8f + MathHelper.cos(clumpCenterX * 0.16f * freqScale - time * 0.32f) * 2.4f;
-                float waveFront = 0.5f + 0.5f * MathHelper.sin(time * 1.05f - ((clumpCenterX * 0.18f + clumpCenterZ * 0.13f) * freqScale + curve * 0.25f));
-                float waveCrest = waveFront * waveFront;
-                float lean = (0.14f + waveCrest * 0.50f) * wStrength;
+
+                float waveCrest, lean;
+                if (moveStyle == MovementStyle.SOFT_CARPET) {
+                    float smoothWave = 0.5f + 0.5f * MathHelper.sin(time * 0.75f - (clumpCenterX * 0.12f + clumpCenterZ * 0.12f) * freqScale);
+                    waveCrest = smoothWave * smoothWave;
+                    lean = (0.18f + waveCrest * 0.36f) * wStrength;
+                } else if (moveStyle == MovementStyle.GENTLE_BREEZE) {
+                    waveCrest = 0.5f + 0.5f * MathHelper.sin(time * 0.55f + clumpCenterX * 0.25f);
+                    lean = (0.05f + waveCrest * 0.16f) * wStrength;
+                } else if (moveStyle == MovementStyle.STORMY_GUSTS) {
+                    float gust = MathHelper.sin(time * 1.85f - (clumpCenterX * 0.22f + clumpCenterZ * 0.18f) * freqScale);
+                    waveCrest = Math.max(0f, gust);
+                    lean = (0.25f + waveCrest * 0.75f) * wStrength;
+                } else {
+                    float curve = MathHelper.sin(clumpCenterZ * 0.20f * freqScale + time * 0.42f) * 3.8f + MathHelper.cos(clumpCenterX * 0.16f * freqScale - time * 0.32f) * 2.4f;
+                    float waveFront = 0.5f + 0.5f * MathHelper.sin(time * 1.05f - ((clumpCenterX * 0.18f + clumpCenterZ * 0.13f) * freqScale + curve * 0.25f));
+                    waveCrest = waveFront * waveFront;
+                    lean = (0.14f + waveCrest * 0.52f) * wStrength;
+                }
 
                 float entPushX = 0f, entPushZ = 0f, entDrop = 0f;
                 if (!entities.isEmpty()) {
@@ -232,17 +253,17 @@ public class DenseGrassClient implements ClientModInitializer {
                             float f = falloff * falloff * pushPower * 1.35f;
                             entPushX += ((float) dx / dist) * f;
                             entPushZ += ((float) dz / dist) * f;
-                            entDrop += f * 0.52f;
+                            entDrop += f * flattenMult;
                         }
                     }
                 }
 
                 clumpSwayX = windDirX * lean + entPushX;
                 clumpSwayZ = windDirZ * lean + MathHelper.cos(time * 0.85f + clumpCenterX * 0.15f) * 0.05f + entPushZ;
-                clumpDrop = lean * 0.30f + entDrop;
+                clumpDrop = lean * 0.28f + entDrop;
 
                 float tintShift = 1.0f + (fastHashFloat(clumpSeed + 77777) - 0.5f) * 2.0f * colorVar;
-                float sheenBoost = MathHelper.clamp(waveCrest * wStrength * sheenPower * 0.55f, 0.0f, 0.45f);
+                float sheenBoost = MathHelper.clamp(waveCrest * wStrength * sheenPower * 0.45f, 0.0f, 0.55f);
                 rTip = MathHelper.clamp(rTopBase * tintShift + sheenBoost * 0.95f, 0.0f, 1.0f);
                 gTip = MathHelper.clamp(gTopBase * tintShift + sheenBoost * 1.00f, 0.0f, 1.0f);
                 bTip = MathHelper.clamp(bTopBase * tintShift + sheenBoost * 0.65f, 0.0f, 1.0f);
@@ -255,23 +276,28 @@ public class DenseGrassClient implements ClientModInitializer {
             float dirX = MathHelper.cos(angle), dirZ = MathHelper.sin(angle);
             float naturalTilt = (spread * 0.72f + fastHashFloat(s + 91234567) * spread * 0.65f) * rawHeight;
             float heightSq = rawHeight * rawHeight;
-            float microX = (MathHelper.sin(time * 3.4f + i * 2.399f + bx * 1.7f) * 0.055f) * wStrength;
-            float microZ = (MathHelper.cos(time * 3.4f + i * 2.399f + bz * 1.9f) * 0.045f) * wStrength;
-
-            float swayX = dirX * naturalTilt + (clumpSwayX + microX) * heightSq;
-            float swayZ = dirZ * naturalTilt + (clumpSwayZ + microZ) * heightSq;
+            float jitterScale = (moveStyle == MovementStyle.SOFT_CARPET) ? 0.015f : 0.055f;
+            float swayX = dirX * naturalTilt + (clumpSwayX + MathHelper.sin(time * 3.4f + i * 2.399f + bx * 1.7f) * jitterScale * wStrength) * heightSq;
+            float swayZ = dirZ * naturalTilt + (clumpSwayZ + MathHelper.cos(time * 3.4f + i * 2.399f + bz * 1.9f) * jitterScale * wStrength) * heightSq;
             float tipY = by + Math.max(0.06f, rawHeight - (naturalTilt * 0.24f + clumpDrop * heightSq));
             float dx = dirX * baseWidth, dz = dirZ * baseWidth;
 
             if (style == GrassStyle.PRISMATIC_3D) {
-                float perpX = -dz * 0.65f, perpZ = dx * 0.65f;
+                float perpX = -dz * 0.75f, perpZ = dx * 0.75f;
                 float tipX = bx + swayX + perpX * 0.35f, tipZ = bz + swayZ + perpZ * 0.35f;
                 buffer.vertex(matrix, bx - dx, by, bz - dz).color(rBot, gBot, bBot, 1.0f);
-                buffer.vertex(matrix, bx + perpX, by, bz + perpZ).color(rBot * 1.12f, gBot * 1.12f, bBot * 1.12f, 1.0f);
+                buffer.vertex(matrix, bx + perpX, by, bz + perpZ).color(rBot * 1.15f, gBot * 1.15f, bBot * 1.15f, 1.0f);
                 buffer.vertex(matrix, tipX, tipY, tipZ).color(Math.min(1f, rTip * 1.08f), Math.min(1f, gTip * 1.06f), Math.min(1f, bTip * 1.04f), 1.0f);
-                buffer.vertex(matrix, bx + perpX, by, bz + perpZ).color(rBot * 1.12f, gBot * 1.12f, bBot * 1.12f, 1.0f);
-                buffer.vertex(matrix, bx + dx, by, bz + dz).color(rBot * 0.88f, gBot * 0.90f, bBot * 0.88f, 1.0f);
-                buffer.vertex(matrix, tipX, tipY, tipZ).color(rTip * 0.78f, gTip * 0.82f, bTip * 0.78f, 1.0f);
+                buffer.vertex(matrix, bx + perpX, by, bz + perpZ).color(rBot * 1.15f, gBot * 1.15f, bBot * 1.15f, 1.0f);
+                buffer.vertex(matrix, bx + dx, by, bz + dz).color(rBot * 0.85f, gBot * 0.88f, bBot * 0.85f, 1.0f);
+                buffer.vertex(matrix, tipX, tipY, tipZ).color(rTip * 0.75f, gTip * 0.80f, bTip * 0.75f, 1.0f);
+            } else if (style == GrassStyle.TWIN_SPIKES) {
+                buffer.vertex(matrix, bx - dx, by, bz - dz).color(rBot, gBot, bBot, 1.0f);
+                buffer.vertex(matrix, bx + dx, by, bz + dz).color(rBot, gBot, bBot, 1.0f);
+                buffer.vertex(matrix, bx + swayX - dz * 1.8f, tipY, bz + swayZ + dx * 1.8f).color(rTip, gTip, bTip, 1.0f);
+                buffer.vertex(matrix, bx - dz, by, bz + dx).color(rBot * 0.9f, gBot * 0.9f, bBot * 0.9f, 1.0f);
+                buffer.vertex(matrix, bx + dz, by, bz - dx).color(rBot * 0.9f, gBot * 0.9f, bBot * 0.9f, 1.0f);
+                buffer.vertex(matrix, bx + swayX + dz * 1.8f, tipY * 0.96f, bz + swayZ - dx * 1.8f).color(rTip * 0.92f, gTip * 0.95f, bTip * 0.92f, 1.0f);
             } else {
                 buffer.vertex(matrix, bx - dx, by, bz - dz).color(rBot, gBot, bBot, 1.0f);
                 buffer.vertex(matrix, bx + dx, by, bz + dz).color(rBot, gBot, bBot, 1.0f);
