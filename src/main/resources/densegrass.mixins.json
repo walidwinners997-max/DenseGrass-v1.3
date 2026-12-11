@@ -3,7 +3,7 @@
   "package": "com.lembanss.densegrass.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "BlockRenderManagerMixin"
+    "AbstractBlockStateMixin"
   ],
   "injectors": {
     "defaultRequire": 1
