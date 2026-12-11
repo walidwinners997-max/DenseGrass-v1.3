@@ -46,6 +46,7 @@ public class DenseGrassConfig {
 
     // 5. Grass Customization (Up to 1000%)
     public int grassDensity = 24;
+    public int shortTuftRatioPct = 45;
     public int grassHeightPct = 100;
     public int heightVariationPct = 45;
     public int grassThicknessPct = 100;
