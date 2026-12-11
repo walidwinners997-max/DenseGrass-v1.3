@@ -289,7 +289,10 @@ public class DenseGrassClient implements ClientModInitializer {
                 bTip = MathHelper.clamp(bTopBase * tintShift + sheenBoost * 0.65f, 0.0f, 1.0f);
             }
 
-            float rawHeight = ((1.0f - heightVar * 0.5f) + fastHashFloat(s + 374761393) * heightVar) * heightScale;
+                        float hRand = fastHashFloat(s + 374761393);
+            float mix = MathHelper.clamp((heightVar + cfg.shortTuftRatioPct * 0.01f) * 0.5f, 0.0f, 1.0f);
+            float rawHeight = MathHelper.lerp(mix, 1.0f, 0.14f + (float) Math.pow(hRand, 1.0f + mix * 2.5f) * 1.15f) * heightScale;
+
             float angle = fastHashFloat(s + 668265263) * 6.2831855f;
             float dirX = MathHelper.cos(angle), dirZ = MathHelper.sin(angle);
             float naturalTilt = (spread * 0.72f + fastHashFloat(s + 91234567) * spread * 0.65f) * rawHeight;
