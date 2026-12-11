@@ -27,6 +27,8 @@ public class DenseGrassConfig {
     public int sheenIntensityPct = 75;
     public boolean customTipColorEnabled = false;
     public int customTipColor = 0xE6D87A;
+        public int tipColorBlendPct = 65;
+
     public boolean snowyFrostTips = true;
 
     public int windSpeedPct = 100;
