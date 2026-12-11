@@ -48,7 +48,7 @@ public class ModMenuIntegration implements ModMenuApi {
             moveCat.addEntry(eb.startBooleanToggle(Text.literal("Wind Grass Particles"), cfg.enableParticles).setDefaultValue(true).setSaveConsumer(v -> cfg.enableParticles = v).build());
 
             ConfigCategory custCat = builder.getOrCreateCategory(Text.literal("5. Grass Customization"));
-            custCat.addEntry(eb.startIntSlider(Text.literal("Grass Density"), cfg.grassDensity, 4, 80).setDefaultValue(24).setSaveConsumer(v -> cfg.grassDensity = v).build());
+            custCat.addEntry(eb.startIntSlider(Text.literal("Grass Density"), cfg.grassDensity, 4, 1000).setDefaultValue(24).setSaveConsumer(v -> cfg.grassDensity = v).build());
             custCat.addEntry(eb.startIntSlider(Text.literal("Grass Height %"), cfg.grassHeightPct, 10, 1000).setDefaultValue(100).setSaveConsumer(v -> cfg.grassHeightPct = v).build());
             custCat.addEntry(eb.startIntSlider(Text.literal("Height Variation %"), cfg.heightVariationPct, 0, 1000).setDefaultValue(45).setSaveConsumer(v -> cfg.heightVariationPct = v).build());
             custCat.addEntry(eb.startIntSlider(Text.literal("Grass Thickness %"), cfg.grassThicknessPct, 10, 1000).setDefaultValue(100).setSaveConsumer(v -> cfg.grassThicknessPct = v).build());
