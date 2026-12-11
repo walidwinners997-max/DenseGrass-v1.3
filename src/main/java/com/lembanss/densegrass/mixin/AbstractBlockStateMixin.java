@@ -1,26 +1,26 @@
 package com.lembanss.densegrass.mixin;
 
 import com.lembanss.densegrass.config.DenseGrassConfig;
-import net.minecraft.block.BlockState;
+import net.minecraft.block.AbstractBlock;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockRenderType;
 import net.minecraft.block.Blocks;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.block.BlockRenderManager;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.world.BlockRenderView;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(BlockRenderManager.class)
-public class BlockRenderManagerMixin {
-    @Inject(method = "renderBlock", at = @At("HEAD"), cancellable = true)
-    private void hideVanillaGrass(BlockState state, BlockPos pos, BlockRenderView world, MatrixStack matrices, VertexConsumer vertexConsumer, boolean cull, Random random, CallbackInfo ci) {
+@Mixin(AbstractBlock.AbstractBlockState.class)
+public abstract class AbstractBlockStateMixin {
+    @Shadow public abstract Block getBlock();
+
+    @Inject(method = "getRenderType", at = @At("HEAD"), cancellable = true)
+    private void hideVanillaGrassRender(CallbackInfoReturnable<BlockRenderType> cir) {
         if (!DenseGrassConfig.INSTANCE.enabled) return;
-        if (state.isOf(Blocks.SHORT_GRASS) || state.isOf(Blocks.TALL_GRASS) || state.isOf(Blocks.FERN) || state.isOf(Blocks.LARGE_FERN)) {
-            ci.cancel();
+        Block b = this.getBlock();
+        if (b == Blocks.SHORT_GRASS || b == Blocks.TALL_GRASS || b == Blocks.FERN || b == Blocks.LARGE_FERN) {
+            cir.setReturnValue(BlockRenderType.INVISIBLE);
         }
     }
 }
