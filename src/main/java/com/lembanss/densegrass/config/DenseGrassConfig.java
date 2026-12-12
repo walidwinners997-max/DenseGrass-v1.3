@@ -19,7 +19,8 @@ public class DenseGrassConfig {
     public GrassStyle grassStyle = GrassStyle.VELVET_TUFTS;
 
     public int grassBrightnessPct = 100;
-    public int rootShadowPct = 96;
+    public int rootShadowPct = 98;
+    public int gradientTipPct = 65;
     public int colorVariationPct = 22;
     public int sheenIntensityPct = 80;
     public boolean customTipColorEnabled = false;
@@ -44,7 +45,7 @@ public class DenseGrassConfig {
 
     public int grassDensity = 24;
     public int grassHeightPct = 100;
-    public int heightVariationPct = 45;
+    public int heightVariationPct = 55;
     public int grassThicknessPct = 100;
     public int spreadAnglePct = 55;
     public int renderChunks = 4;
