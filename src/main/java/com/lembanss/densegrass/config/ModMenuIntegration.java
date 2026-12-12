@@ -41,6 +41,8 @@ public class ModMenuIntegration implements ModMenuApi {
             physCat.addEntry(eb.startIntSlider(padLabel("Push Force %"), cfg.pushForcePct, 10, 400).setDefaultValue(110).setSaveConsumer(v -> cfg.pushForcePct = v).build());
             physCat.addEntry(eb.startIntSlider(padLabel("Push Radius %"), cfg.pushRadiusPct, 30, 300).setDefaultValue(100).setSaveConsumer(v -> cfg.pushRadiusPct = v).build());
             physCat.addEntry(eb.startIntSlider(padLabel("Flatten Depth %"), cfg.flattenDepthPct, 10, 100).setDefaultValue(60).setSaveConsumer(v -> cfg.flattenDepthPct = v).build());
+            physCat.addEntry(eb.startIntSlider(padLabel("Trail Recovery (Sec)"), cfg.trailRecoverySec, 0, 15).setDefaultValue(4).setSaveConsumer(v -> cfg.trailRecoverySec = v).build());
+
             physCat.addEntry(eb.startBooleanToggle(padLabel("Grow on Dirt"), cfg.growOnDirt).setDefaultValue(false).setSaveConsumer(v -> cfg.growOnDirt = v).build());
 
             ConfigCategory moveCat = builder.getOrCreateCategory(Text.literal("4. Grass Movements"));
