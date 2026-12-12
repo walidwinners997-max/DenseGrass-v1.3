@@ -164,30 +164,23 @@ public class DenseGrassClient implements ClientModInitializer {
         seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
         return (seed & 0x7FFFFFFF) * 4.6566129E-10f;
     }
-    private void renderBlockGrass(Matrix4f matrix, BufferBuilder buffer, World world, BlockPos pos, List<Entity> entities, float tickDelta, float time, float wStrength, float windDirX, float windDirZ, int distSq) {
+        private void renderBlockGrass(Matrix4f matrix, BufferBuilder buffer, World world, BlockPos pos, List<Entity> entities, float tickDelta, float time, float wStrength, float windDirX, float windDirZ, int distSq) {
+        BlockState aboveState = world.getBlockState(pos.up());
+        if (!aboveState.isAir() && !isVanillaGrassPlant(aboveState)) return;
+
         DenseGrassConfig cfg = DenseGrassConfig.INSTANCE;
         int bxInt = pos.getX(), byInt = pos.getY(), bzInt = pos.getZ();
         int baseSeed = (bxInt * 73856093) ^ (byInt * 19349663) ^ (bzInt * 83492791);
         int baseColor = getCachedGrassColor(world, pos);
         float shade = cfg.grassBrightnessPct * 0.01f;
-        float rBase = MathHelper.clamp((((baseColor >> 16) & 0xFF) * 0.003921569f) * shade, 0.05f, 0.90f);
+        float rBase = MathHelper.clamp((((baseColor >> 16) & 0xFF) * 0.003921569f) * shade, 0.05f, 0.92f);
         float gBase = MathHelper.clamp((((baseColor >> 8) & 0xFF) * 0.003921569f) * shade, 0.10f, 0.98f);
-        float bBase = MathHelper.clamp(((baseColor & 0xFF) * 0.003921569f) * shade, 0.03f, 0.75f);
+        float bBase = MathHelper.clamp(((baseColor & 0xFF) * 0.003921569f) * shade, 0.03f, 0.78f);
 
-        float shadow = MathHelper.clamp(cfg.rootShadowPct * 0.01f, 0.1f, 1.0f);
-        float rBot = rBase * shadow, gBot = gBase * (shadow + 0.04f), bBot = bBase * shadow;
+        // دمج لون الجذور 100% مع سطح بلوكة العشب لإخفاء الفواصل بنعومة
+        float rootBlend = MathHelper.clamp(cfg.rootShadowPct * 0.01f, 0.30f, 1.0f);
+        float rBot = rBase * rootBlend, gBot = gBase * rootBlend, bBot = bBase * rootBlend;
         float by = byInt + 1.0f;
-
-        if (distSq < 2304) {
-            float uY = by + 0.012f;
-            float uR = rBot * 0.88f, uG = gBot * 0.90f, uB = bBot * 0.88f;
-            buffer.vertex(matrix, bxInt - 0.02f, uY, bzInt - 0.02f).color(uR, uG, uB, 1.0f);
-            buffer.vertex(matrix, bxInt + 1.02f, uY, bzInt - 0.02f).color(uR, uG, uB, 1.0f);
-            buffer.vertex(matrix, bxInt + 1.02f, uY, bzInt + 1.02f).color(uR, uG, uB, 1.0f);
-            buffer.vertex(matrix, bxInt - 0.02f, uY, bzInt - 0.02f).color(uR, uG, uB, 1.0f);
-            buffer.vertex(matrix, bxInt + 1.02f, uY, bzInt + 1.02f).color(uR, uG, uB, 1.0f);
-            buffer.vertex(matrix, bxInt - 0.02f, uY, bzInt + 1.02f).color(uR, uG, uB, 1.0f);
-        }
 
         GrassStyle style = cfg.grassStyle;
         MovementStyle moveStyle = cfg.movementStyle;
@@ -196,16 +189,16 @@ public class DenseGrassClient implements ClientModInitializer {
         float lodMult = distSq > 2304 ? 2.15f : (distSq > 484 ? 1.55f : 1.0f);
         if (distSq > 2304) blades = Math.max(4, blades >> 2); else if (distSq > 484) blades = Math.max(6, blades >> 1);
 
-        float styleWidthMult = (style == GrassStyle.VELVET_TUFTS) ? 2.10f : ((style == GrassStyle.RIBBON_FUR) ? 1.95f : (style == GrassStyle.PRISMATIC_3D ? 1.65f : (style == GrassStyle.CLASSIC_BLADES ? 0.70f : 1.15f)));
-        float baseWidth = 0.052f * styleWidthMult * (cfg.grassThicknessPct * 0.01f) * lodMult;
+        float styleWidthMult = (style == GrassStyle.VELVET_TUFTS || style == GrassStyle.SILK_LAWN) ? 2.15f : ((style == GrassStyle.RIBBON_FUR) ? 1.95f : (style == GrassStyle.PRISMATIC_3D ? 1.65f : (style == GrassStyle.CLASSIC_BLADES ? 0.70f : 1.15f)));
+        float baseWidth = 0.054f * styleWidthMult * (cfg.grassThicknessPct * 0.01f) * lodMult;
         float heightScale = cfg.grassHeightPct * 0.01f;
         float heightVar = MathHelper.clamp(cfg.heightVariationPct * 0.01f, 0.0f, 1.0f);
         float spread = cfg.spreadAnglePct * 0.01f;
         if (style == GrassStyle.WILD_MEADOW) spread *= 1.45f;
         if (style == GrassStyle.CLASSIC_BLADES) spread *= 0.45f;
-        if (style == GrassStyle.VELVET_TUFTS) spread *= 0.85f;
+        if (style == GrassStyle.SILK_LAWN) { heightScale *= 0.58f; heightVar = 0.16f; }
 
-        float tipBoost = (style == GrassStyle.VELVET_TUFTS) ? 1.28f : 1.12f;
+        float tipBoost = (style == GrassStyle.VELVET_TUFTS || style == GrassStyle.SILK_LAWN) ? 1.24f : 1.12f;
         float rTopBase = Math.min(1f, rBase * tipBoost), gTopBase = Math.min(1f, gBase * (tipBoost + 0.04f)), bTopBase = Math.min(1f, bBase * (tipBoost - 0.04f));
 
         if (cfg.customTipColorEnabled && cfg.tipColorBlendPct > 0) {
@@ -227,16 +220,16 @@ public class DenseGrassClient implements ClientModInitializer {
         float colorVar = MathHelper.clamp(cfg.colorVariationPct * 0.01f, 0.0f, 1.0f);
         float sheenPower = cfg.sheenIntensityPct * 0.01f;
         int gridSide = Math.max(1, (int) Math.ceil(Math.sqrt(blades)));
-        float cellStep = 1.0f / gridSide;
-        float clumpCenterX = bxInt + 0.5f, clumpCenterZ = bzInt + 0.5f, clumpSwayX = 0f, clumpSwayZ = 0f, clumpDrop = 0f;
+        float cellStep = 1.32f / gridSide;
+        float clumpSwayX = 0f, clumpSwayZ = 0f, clumpDrop = 0f;
         float rTip = rTopBase, gTip = gTopBase, bTip = bTopBase;
-                for (int i = 0; i < blades; i++) {
+        for (int i = 0; i < blades; i++) {
             int s = baseSeed + i * 1664525;
             int gx = i % gridSide, gz = (i / gridSide) % gridSide;
-            float bx = bxInt + MathHelper.clamp((gx + fastHashFloat(s)) * cellStep, -0.05f, 1.05f);
-            float bz = bzInt + MathHelper.clamp((gz + fastHashFloat(s + 1013904223)) * cellStep, -0.05f, 1.05f);
+            // تجاوز حدود البلوكة (-0.16 إلى 1.16) لتداخل الشعيرات وإخفاء الفواصل المربعة تلقائياً
+            float bx = bxInt - 0.16f + (gx + fastHashFloat(s)) * cellStep;
+            float bz = bzInt - 0.16f + (gz + fastHashFloat(s + 1013904223)) * cellStep;
 
-            // حساب موجة الرياح الرئيسية للبلوك مرة واحدة أو مرتين فقط لرفع الفريمات
             if ((i & 7) == 0) {
                 float curve = MathHelper.sin(bz * 0.22f * freqScale + time * 0.55f) * 2.8f + MathHelper.cos(bx * 0.18f * freqScale - time * 0.42f) * 2.1f;
                 float waveFront = 0.5f + 0.5f * MathHelper.sin(time * 1.15f - ((bx * 0.20f + bz * 0.15f) * freqScale + curve * 0.30f));
@@ -276,14 +269,12 @@ public class DenseGrassClient implements ClientModInitializer {
             }
 
             float hRand = fastHashFloat(s + 374761393);
-            float mix = MathHelper.clamp((heightVar + cfg.shortTuftRatioPct * 0.01f) * 0.5f, 0.0f, 1.0f);
+            float mix = (style == GrassStyle.SILK_LAWN) ? 0.16f : MathHelper.clamp((heightVar + cfg.shortTuftRatioPct * 0.01f) * 0.5f, 0.0f, 1.0f);
             float rawHeight = MathHelper.lerp(mix, 1.0f, 0.14f + (float) Math.pow(hRand, 1.0f + mix * 2.5f) * 1.15f) * heightScale;
 
-                        float angle = fastHashFloat(s + 668265263) * 6.2831855f;
+            float angle = fastHashFloat(s + 668265263) * 6.2831855f;
             float dirX = MathHelper.cos(angle), dirZ = MathHelper.sin(angle);
-            // ميلان خفيف جداً للأعلى بدون تشابك عشوائي
             float naturalArch = (0.04f + spread * 0.22f + fastHashFloat(s + 91234567) * 0.08f) * rawHeight;
-            // تمايل ناعم ومتناغم مع اتجاه الرياح بتوقيت متدرج لكل شعيرة
             float bladeWave = MathHelper.sin(time * 2.2f - (bx * windDirX + bz * windDirZ) * 1.4f + fastHashFloat(s + 445566) * 1.6f);
             float bladeFlutter = (0.05f + fastHashFloat(s + 889900) * 0.06f) * wStrength;
             float indSwayX = windDirX * (bladeWave * bladeFlutter) - windDirZ * (bladeWave * bladeFlutter * 0.25f);
@@ -296,7 +287,7 @@ public class DenseGrassClient implements ClientModInitializer {
             float tipY = by + Math.max(0.06f, rawHeight - (totalBend * 0.24f + clumpDrop * heightSq));
             float dx = dirX * baseWidth, dz = dirZ * baseWidth;
 
-            if (style == GrassStyle.VELVET_TUFTS) {
+            if (style == GrassStyle.VELVET_TUFTS || style == GrassStyle.SILK_LAWN) {
                 float midY = by + (tipY - by) * 0.54f;
                 float midX = bx + swayX * 0.34f, midZ = bz + swayZ * 0.34f;
                 float tipX = bx + swayX * 1.12f, tipZ = bz + swayZ * 1.12f;
