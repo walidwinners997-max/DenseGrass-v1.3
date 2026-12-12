@@ -10,9 +10,17 @@ import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
 import net.minecraft.text.Text;
 
 public class ModMenuIntegration implements ModMenuApi {
-    private static Text padLabel(String name) {
-        return Text.literal(String.format("%-24s", name));
+        private static Text padLabel(String name) {
+        var tr = net.minecraft.client.MinecraftClient.getInstance().textRenderer;
+        if (tr == null) return Text.literal(name);
+        StringBuilder sb = new StringBuilder(name);
+        while (tr.getWidth(sb.toString()) < 145) {
+            sb.append(' ');
+        }
+        sb.append("\u200B");
+        return Text.literal(sb.toString());
     }
+
 
     @Override
     public ConfigScreenFactory<?> getModConfigScreenFactory() {
