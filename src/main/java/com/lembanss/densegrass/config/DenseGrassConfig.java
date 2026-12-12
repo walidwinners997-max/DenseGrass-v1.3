@@ -36,6 +36,7 @@ public class DenseGrassConfig {
     public int pushRadiusPct = 100;
     public int flattenDepthPct = 60;
     public boolean growOnDirt = false;
+    public int trailRecoverySec = 4;
 
     // 4. Grass Movements
     public MovementStyle movementStyle = MovementStyle.SOFT_CARPET;
