@@ -1,4 +1,7 @@
-package com.lembans.densegrass;
+package com.lembanss.densegrass;
+
+import com.lembanss.densegrass.config.DenseGrassConfig;
+
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.api.ClientModInitializer;
