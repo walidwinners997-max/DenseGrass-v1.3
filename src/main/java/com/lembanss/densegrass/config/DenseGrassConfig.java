@@ -63,6 +63,7 @@ public class DenseGrassConfig {
     public int trailRecoverySec = 10;
     public boolean enableParticles = true;
     public boolean animateDistantGrass = true;
+
     public int grassDensity = 24;
     public int renderChunks = 8;
     public int grassHeightPct = 100;
