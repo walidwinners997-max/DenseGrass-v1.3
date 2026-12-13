@@ -44,9 +44,10 @@ public class DenseGrassClient implements ClientModInitializer {
     private static final List<SurfaceData> CACHED_SURFACE = new ArrayList<>();
     private static final List<TrailNode> TRAIL_NODES = new ArrayList<>();
     private static int cacheTickCounter = 0;
-    private static double fluidTime = 12.5;
+    private static double fluidTime = 14.2;
     private static long lastNanoTime = 0L;
     private static double lastPlayerX = 0.0, lastPlayerZ = 0.0;
+
 
     @Override
     public void onInitializeClient() {
@@ -121,6 +122,7 @@ public class DenseGrassClient implements ClientModInitializer {
         return macro * 0.65f + micro * 0.35f;
     }
 
+
     private void rebuildSurfaceCache(MinecraftClient client, DenseGrassConfig cfg) {
         CACHED_SURFACE.clear();
         BlockPos pPos = client.player.getBlockPos();
@@ -176,21 +178,17 @@ public class DenseGrassClient implements ClientModInitializer {
         Matrix4f matrix = context.matrixStack().peek().getPositionMatrix();
         float maxDist = cfg.renderChunks * 16.0f;
         float maxDistSq = maxDist * maxDist;
-        float meltStart = maxDist * 0.70f;
+        float meltStart = maxDist * 0.68f;
         float meltRange = maxDist - meltStart;
 
         List<Entity> nearbyEntities = cfg.physicalEnabled ? client.world.getOtherEntities(null,
             new Box(cam.x - 16, cam.y - 8, cam.z - 16, cam.x + 16, cam.y + 8, cam.z + 16)) : List.of();
         long nowMs = System.currentTimeMillis();
 
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableCull();
-        RenderSystem.disableBlend();
-        RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        BufferBuilder buffer = null;
+        int drawnBlades = 0;
+        int maxBladesBudget = 85000;
 
-        BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
-        boolean hasVertices = false;
 
         float styleH = 1.0f, styleW = 1.0f, styleLean = 1.0f, styleWind = 1.0f;
         if (cfg.grassStyle == DenseGrassConfig.GrassStyle.SILK) {
@@ -214,6 +212,7 @@ public class DenseGrassClient implements ClientModInitializer {
         float turbStr = cfg.gustTurbulence / 1000.0f;
 
         for (int i = 0; i != CACHED_SURFACE.size(); i++) {
+            if (drawnBlades >= maxBladesBudget) break;
             SurfaceData surf = CACHED_SURFACE.get(i);
             float dx = (surf.x + 0.5f) - (float) cam.x;
             float dz = (surf.z + 0.5f) - (float) cam.z;
@@ -226,40 +225,45 @@ public class DenseGrassClient implements ClientModInitializer {
                 float ht = (dist - meltStart) / meltRange;
                 horizonFactor = MathHelper.clamp(1.0f - (ht * ht * (3.0f - 2.0f * ht)), 0.0f, 1.0f);
             }
-            if (horizonFactor == 0.0f) continue;
+            if (0.01f > horizonFactor) continue;
 
-            int count = Math.max(1, (int) (cfg.density * horizonFactor));
+            float distScale = (dist > (maxDist * 0.50f)) ? 0.55f : 1.0f;
+            int count = Math.max(1, Math.min(180, (int) (cfg.density * horizonFactor * distScale)));
             boolean isFarLOD = dist > (maxDist * 0.45f);
 
             for (int b = 0; b != count; b++) {
-                float u = hash2D(surf.x * 97 + b * 31, surf.z * 131 - b * 17);
-                float v = hash2D(surf.x * 151 - b * 23, surf.z * 89 + b * 43);
+                if (drawnBlades >= maxBladesBudget) break;
 
-                float wx = (surf.x - 0.50f) + (u * 2.0f);
-                float wz = (surf.z - 0.50f) + (v * 2.0f);
+                float u = hash2D(surf.x * 197 + b * 53, surf.z * 233 - b * 29);
+                float v = hash2D(surf.x * 251 - b * 37, surf.z * 179 + b * 61);
+
+                float wx = (surf.x + 0.5f) + ((u - 0.5f) * 2.80f);
+                float wz = (surf.z + 0.5f) + ((v - 0.5f) * 2.80f);
                 float wy = surf.y + 1.0f;
 
                 float clumpVal = sampleClumpField(wx, wz, cScale);
                 float patchFactor = 1.0f + ((clumpVal - 0.5f) * 2.0f * cStr);
-                float bladeHash = hash2D((int) (wx * 41.0f + b), (int) (wz * 41.0f - b));
+                float bladeHash = hash2D((int) (wx * 47.0f + b * 11), (int) (wz * 47.0f - b * 13));
                 float fineFactor = 1.0f + ((bladeHash - 0.5f) * 2.0f * hVar);
 
                 float height = baseH * Math.max(0.18f, patchFactor * fineFactor) * horizonFactor;
                 if (0.04f > height) continue;
 
                 float angle = bladeHash * 6.283185f;
-                float leanMag = (0.14f + leanStr * 0.45f) * height;
+                float leanMag = (0.16f + leanStr * 0.48f) * height;
                 float leanX = MathHelper.cos(angle) * leanMag;
                 float leanZ = MathHelper.sin(angle) * leanMag;
 
                 float phase = (wx * dirX + wz * dirZ) * waveFreq - t * 2.1f;
                 float swell1 = MathHelper.sin(phase) * 0.5f + 0.5f;
-                float swell2 = MathHelper.sin(phase * 0.55f + (wz * dirX - wx * dirZ) * 0.14f - t * 1.3f) * 0.5f + 0.5f;
-                float gust = MathHelper.sin(phase * 1.85f + clumpVal * 3.14f) * 0.25f * turbStr;
-                float sway = (swell1 * 0.55f + swell2 * 0.45f + gust) * windStr * height;
+                float swirlAngle = (wx * 0.35f + wz * 0.35f) + t * 1.45f + clumpVal * 4.0f;
+                float swirlX = MathHelper.cos(swirlAngle) * (0.35f + turbStr * 0.65f);
+                float swirlZ = MathHelper.sin(swirlAngle) * (0.35f + turbStr * 0.65f);
+                float sway = swell1 * windStr * height;
 
-                float bendX = leanX + dirX * sway;
-                float bendZ = leanZ + dirZ * sway;
+                float bendX = leanX + (dirX + swirlX * 0.55f) * sway;
+                float bendZ = leanZ + (dirZ + swirlZ * 0.55f) * sway;
+
 
                 if (cfg.physicalEnabled) {
                     float pushMult = cfg.entityPush / 1000.0f;
@@ -298,6 +302,17 @@ public class DenseGrassClient implements ClientModInitializer {
                     }
                 }
 
+
+                if (buffer == null) {
+                    RenderSystem.enableDepthTest();
+                    RenderSystem.disableCull();
+                    RenderSystem.disableBlend();
+                    RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
+                    RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+                    buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+                }
+                drawnBlades++;
+
                 float rx = (float) (wx - cam.x);
                 float ry = (float) (wy - cam.y);
                 float rz = (float) (wz - cam.z);
@@ -333,7 +348,6 @@ public class DenseGrassClient implements ClientModInitializer {
                     bTip = MathHelper.lerp(k, bGreen, 0.96f);
                 }
 
-                hasVertices = true;
                 if (isFarLOD) {
                     buffer.vertex(matrix, rx - sideX, ry, rz - sideZ).color(rBase, gBase, bBase, 1.0f);
                     buffer.vertex(matrix, rx + sideX, ry, rz + sideZ).color(rBase, gBase, bBase, 1.0f);
@@ -367,12 +381,11 @@ public class DenseGrassClient implements ClientModInitializer {
             }
         }
 
-        if (hasVertices) {
+        if (buffer != null) {
             BufferRenderer.drawWithGlobalProgram(buffer.end());
-        } else {
-            buffer.end();
+            RenderSystem.enableCull();
         }
-        RenderSystem.enableCull();
     }
 }
+
 
