@@ -274,7 +274,7 @@ public class DenseGrassClient implements ClientModInitializer {
         boolean isNearCurved = 256 >= distSq;
         float flattenMult = cfg.flattenDepthPct * 0.01f;
         float freqScale = 1.0f / Math.max(0.15f, cfg.waveScalePct * 0.01f);
-        float colorVar = MathHelper.clamp(cfg.colorVariationPct * 0.01f, 0.0f, 1.0f);
+        float hueRange = cfg.hueJitterDeg * 0.0035f;
         float sheenPower = cfg.sheenIntensityPct * 0.01f;
         float clumpSwayX = 0f, clumpSwayZ = 0f, clumpDrop = 0f;
         float rTip = rTopBase, gTip = gTopBase, bTip = bTopBase;
@@ -291,25 +291,28 @@ public class DenseGrassClient implements ClientModInitializer {
 
             if ((i & 7) == 0) {
                 float waveCrest = 0f, lean = 0f;
+                float localWindX = windDirX, localWindZ = windDirZ;
                 if (animateThisBlock) {
-                    float curve = MathHelper.sin(bz * 0.25f * freqScale + time * 0.65f) * 2.5f + MathHelper.cos(bx * 0.20f * freqScale - time * 0.50f) * 2.0f;
-                    float waveFront = 0.5f + 0.5f * MathHelper.sin(time * 1.25f - ((bx * 0.22f + bz * 0.16f) * freqScale + curve * 0.30f));
-                    waveCrest = waveFront * waveFront;
-                    lean = (moveStyle == MovementStyle.GENTLE_BREEZE) ? (0.10f + waveCrest * 0.28f) * wStrength
-                            : ((moveStyle == MovementStyle.STORMY_GUSTS) ? (0.32f + waveCrest * 0.95f) * wStrength
-                            : ((moveStyle == MovementStyle.SOFT_CARPET) ? (0.22f + waveCrest * 0.52f) * wStrength
-                            : (0.20f + waveCrest * 0.68f) * wStrength));
+                    float swirlAngle = (cfg.windDirection * 0.017453292F)
+                            + MathHelper.sin(time * 0.48f + bx * 0.14f * freqScale) * 0.95f
+                            + MathHelper.cos(time * 0.37f + bz * 0.14f * freqScale) * 0.85f;
+                    localWindX = MathHelper.cos(swirlAngle);
+                    localWindZ = MathHelper.sin(swirlAngle);
+                    float gust = 0.5f + 0.5f * MathHelper.sin(time * 1.15f - (bx * localWindX + bz * localWindZ) * 0.24f * freqScale);
+                    waveCrest = gust * gust;
+                    lean = (moveStyle == MovementStyle.GENTLE_BREEZE) ? (0.12f + waveCrest * 0.32f) * wStrength
+                            : ((moveStyle == MovementStyle.STORMY_GUSTS) ? (0.35f + waveCrest * 1.05f) * wStrength
+                            : ((moveStyle == MovementStyle.SOFT_CARPET) ? (0.24f + waveCrest * 0.58f) * wStrength
+                            : (0.22f + waveCrest * 0.72f) * wStrength));
                 }
-                clumpSwayX = windDirX * lean;
-                clumpSwayZ = windDirZ * lean;
-                clumpDrop = lean * 0.28f;
+                clumpSwayX = localWindX * lean;
+                clumpSwayZ = localWindZ * lean;
+                clumpDrop = lean * 0.32f;
 
-                float macroPatch = MathHelper.sin(bx * 0.22f + bz * 0.14f) * MathHelper.cos(bz * 0.22f - bx * 0.14f);
-                float tintShift = 1.0f + macroPatch * colorVar * 0.65f;
                 float sheenBoost = MathHelper.clamp(waveCrest * wStrength * sheenPower * 0.45f, 0.0f, 0.50f);
-                rTip = MathHelper.clamp(rTopBase * tintShift + sheenBoost * 0.95f, 0.0f, 1.0f);
-                gTip = MathHelper.clamp(gTopBase * tintShift + sheenBoost * 1.00f, 0.0f, 1.0f);
-                bTip = MathHelper.clamp(bTopBase * tintShift + sheenBoost * 0.60f, 0.0f, 1.0f);
+                rTip = MathHelper.clamp(rTopBase + sheenBoost * 0.95f, 0.0f, 1.0f);
+                gTip = MathHelper.clamp(gTopBase + sheenBoost * 1.00f, 0.0f, 1.0f);
+                bTip = MathHelper.clamp(bTopBase + sheenBoost * 0.60f, 0.0f, 1.0f);
             }
 
             float trailX = 0f, trailZ = 0f, trailDrop = 0f;
@@ -334,21 +337,25 @@ public class DenseGrassClient implements ClientModInitializer {
             float userSpread = (cfg.spreadAnglePct > 55) ? ((cfg.spreadAnglePct - 55) * 0.004f * rawHeight) : 0.0f;
             float indSwayX = 0f, indSwayZ = 0f;
             if (animateThisBlock) {
-                float bladeWave = MathHelper.sin(time * 2.4f - (bx * windDirX + bz * windDirZ) * 1.5f + fastHashFloat(s + 445566) * 1.8f);
-                float bladeFlutter = (0.07f + fastHashFloat(s + 889900) * 0.07f) * wStrength;
-                indSwayX = windDirX * (bladeWave * bladeFlutter) - windDirZ * (bladeWave * bladeFlutter * 0.25f);
-                indSwayZ = windDirZ * (bladeWave * bladeFlutter) + windDirX * (bladeWave * bladeFlutter * 0.25f);
+                float bladeWave = MathHelper.sin(time * 2.5f - (bx * 0.9f + bz * 0.9f) + fastHashFloat(s + 445566) * 2.2f);
+                float bladeFlutter = (0.09f + fastHashFloat(s + 889900) * 0.09f) * wStrength;
+                indSwayX = clumpSwayX * 0.25f + MathHelper.cos(angle + time) * (bladeWave * bladeFlutter);
+                indSwayZ = clumpSwayZ * 0.25f + MathHelper.sin(angle + time) * (bladeWave * bladeFlutter);
             }
 
             float motionScale = Math.max(0.25f, rawHeight);
             float swayX = dirX * userSpread + (clumpSwayX + indSwayX + trailX) * motionScale;
             float swayZ = dirZ * userSpread + (clumpSwayZ + indSwayZ + trailZ) * motionScale;
             float totalBend = MathHelper.sqrt(swayX * swayX + swayZ * swayZ);
-            float tipY = by + Math.max(0.08f, rawHeight - (totalBend * 0.24f + (clumpDrop + trailDrop) * motionScale));
+            float tipY = by + Math.max(0.08f, rawHeight - (totalBend * 0.26f + (clumpDrop + trailDrop) * motionScale));
             float dx = dirX * baseWidth, dz = dirZ * baseWidth;
 
-            float leafShade = 0.86f + fastHashFloat(s + 12345) * 0.28f;
-            float rT = Math.min(1f, rTip * leafShade), gT = Math.min(1f, gTip * leafShade), bT = Math.min(1f, bTip * leafShade);
+            // تباين Hue Jitter لكل شعيرة (يميل للأخضر الدافئ أو الزمردي)
+            float hueShift = (fastHashFloat(s + 77777) - 0.5f) * 2.0f * hueRange;
+            float leafShade = 0.88f + fastHashFloat(s + 12345) * 0.24f;
+            float rT = MathHelper.clamp((rTip + hueShift) * leafShade, 0.0f, 1.0f);
+            float gT = MathHelper.clamp((gTip + hueShift * 0.35f) * leafShade, 0.0f, 1.0f);
+            float bT = MathHelper.clamp((bTip - hueShift * 0.65f) * leafShade, 0.0f, 1.0f);
 
             if (isNearCurved) {
                 float midY = by + (tipY - by) * 0.52f;
