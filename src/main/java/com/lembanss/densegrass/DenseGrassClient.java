@@ -49,6 +49,7 @@ public class DenseGrassClient implements ClientModInitializer {
     private static double lastPlayerX = 0.0, lastPlayerZ = 0.0;
 
 
+
     @Override
     public void onInitializeClient() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -123,6 +124,7 @@ public class DenseGrassClient implements ClientModInitializer {
     }
 
 
+
     private void rebuildSurfaceCache(MinecraftClient client, DenseGrassConfig cfg) {
         CACHED_SURFACE.clear();
         BlockPos pPos = client.player.getBlockPos();
@@ -178,16 +180,19 @@ public class DenseGrassClient implements ClientModInitializer {
         Matrix4f matrix = context.matrixStack().peek().getPositionMatrix();
         float maxDist = cfg.renderChunks * 16.0f;
         float maxDistSq = maxDist * maxDist;
-        float meltStart = maxDist * 0.68f;
+        float meltStart = maxDist * 0.65f;
         float meltRange = maxDist - meltStart;
+
+        int totalBlocks = CACHED_SURFACE.size();
+        float maxBudget = 95000.0f;
+        float balancedDensity = Math.min((float) cfg.density, Math.max(4.0f, maxBudget / Math.max(1, totalBlocks)));
 
         List<Entity> nearbyEntities = cfg.physicalEnabled ? client.world.getOtherEntities(null,
             new Box(cam.x - 16, cam.y - 8, cam.z - 16, cam.x + 16, cam.y + 8, cam.z + 16)) : List.of();
         long nowMs = System.currentTimeMillis();
 
         BufferBuilder buffer = null;
-        int drawnBlades = 0;
-        int maxBladesBudget = 85000;
+
 
 
         float styleH = 1.0f, styleW = 1.0f, styleLean = 1.0f, styleWind = 1.0f;
@@ -202,7 +207,7 @@ public class DenseGrassClient implements ClientModInitializer {
         }
 
         float baseH = (cfg.bladeHeight / 100.0f) * styleH;
-        float baseW = (cfg.bladeWidth / 1000.0f) * styleW;
+        float baseW = (cfg.bladeWidth / 1500.0f) * styleW;
         float hVar = cfg.heightVariation / 1000.0f;
         float cScale = cfg.clumpScale / 1000.0f;
         float cStr = cfg.clumpStrength / 1000.0f;
@@ -211,8 +216,7 @@ public class DenseGrassClient implements ClientModInitializer {
         float waveFreq = 0.16f + (1.0f - (cfg.waveFluidity / 1000.0f)) * 0.28f;
         float turbStr = cfg.gustTurbulence / 1000.0f;
 
-        for (int i = 0; i != CACHED_SURFACE.size(); i++) {
-            if (drawnBlades >= maxBladesBudget) break;
+        for (int i = 0; i != totalBlocks; i++) {
             SurfaceData surf = CACHED_SURFACE.get(i);
             float dx = (surf.x + 0.5f) - (float) cam.x;
             float dz = (surf.z + 0.5f) - (float) cam.z;
@@ -227,13 +231,11 @@ public class DenseGrassClient implements ClientModInitializer {
             }
             if (0.01f > horizonFactor) continue;
 
-            float distScale = (dist > (maxDist * 0.50f)) ? 0.55f : 1.0f;
-            int count = Math.max(1, Math.min(180, (int) (cfg.density * horizonFactor * distScale)));
-            boolean isFarLOD = dist > (maxDist * 0.45f);
+            float distScale = (dist > 26.0f) ? 0.50f : 1.0f;
+            int count = Math.max(1, (int) (balancedDensity * horizonFactor * distScale));
+            boolean isFarLOD = dist > 20.0f;
 
             for (int b = 0; b != count; b++) {
-                if (drawnBlades >= maxBladesBudget) break;
-
                 float u = hash2D(surf.x * 197 + b * 53, surf.z * 233 - b * 29);
                 float v = hash2D(surf.x * 251 - b * 37, surf.z * 179 + b * 61);
 
@@ -263,6 +265,7 @@ public class DenseGrassClient implements ClientModInitializer {
 
                 float bendX = leanX + (dirX + swirlX * 0.55f) * sway;
                 float bendZ = leanZ + (dirZ + swirlZ * 0.55f) * sway;
+
 
 
                 if (cfg.physicalEnabled) {
@@ -303,6 +306,7 @@ public class DenseGrassClient implements ClientModInitializer {
                 }
 
 
+
                 if (buffer == null) {
                     RenderSystem.enableDepthTest();
                     RenderSystem.disableCull();
@@ -311,7 +315,6 @@ public class DenseGrassClient implements ClientModInitializer {
                     RenderSystem.setShader(GameRenderer::getPositionColorProgram);
                     buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
                 }
-                drawnBlades++;
 
                 float rx = (float) (wx - cam.x);
                 float ry = (float) (wy - cam.y);
@@ -321,18 +324,20 @@ public class DenseGrassClient implements ClientModInitializer {
                 float sideX = -MathHelper.sin(angle) * halfW;
                 float sideZ = MathHelper.cos(angle) * halfW;
 
-                float rBase = surf.r * (1.0f - (cfg.rootShadow / 1000.0f) * 0.45f);
-                float gBase = surf.g * (1.0f - (cfg.rootShadow / 1000.0f) * 0.45f);
-                float bBase = surf.b * (1.0f - (cfg.rootShadow / 1000.0f) * 0.45f);
+                float shadeVar = 0.88f + (bladeHash * 0.24f);
+                float rootDark = 0.68f - (cfg.rootShadow / 1000.0f) * 0.28f;
+                float rBase = surf.r * rootDark * shadeVar;
+                float gBase = surf.g * rootDark * shadeVar;
+                float bBase = surf.b * rootDark * shadeVar;
 
                 float rich = (cfg.greenSaturation / 1000.0f) * 0.35f;
-                float rGreen = MathHelper.clamp(surf.r * (1.0f - rich * 0.35f), 0.0f, 1.0f);
-                float gGreen = MathHelper.clamp(surf.g * (1.0f + rich * 0.45f) + rich * 0.08f, 0.0f, 1.0f);
-                float bGreen = MathHelper.clamp(surf.b * (1.0f - rich * 0.35f), 0.0f, 1.0f);
+                float rGreen = MathHelper.clamp(surf.r * (1.0f - rich * 0.35f) * shadeVar, 0.0f, 1.0f);
+                float gGreen = MathHelper.clamp((surf.g * (1.0f + rich * 0.45f) + rich * 0.08f) * shadeVar, 0.0f, 1.0f);
+                float bGreen = MathHelper.clamp(surf.b * (1.0f - rich * 0.35f) * shadeVar, 0.0f, 1.0f);
 
                 float gold = (cfg.goldenTip / 1000.0f) * (0.60f + clumpVal * 0.40f);
-                rGreen = MathHelper.clamp(rGreen + gold * 0.22f, 0.0f, 1.0f);
-                gGreen = MathHelper.clamp(gGreen + gold * 0.16f, 0.0f, 1.0f);
+                rGreen = MathHelper.clamp(rGreen + gold * 0.24f, 0.0f, 1.0f);
+                gGreen = MathHelper.clamp(gGreen + gold * 0.18f, 0.0f, 1.0f);
 
                 float tone = cfg.tipColorTone / 1000.0f;
                 float rTip, gTip, bTip;
@@ -387,5 +392,6 @@ public class DenseGrassClient implements ClientModInitializer {
         }
     }
 }
+
 
 
