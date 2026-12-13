@@ -163,14 +163,16 @@ public class DenseGrassClient implements ClientModInitializer {
         long nowNano = System.nanoTime();
         if (lastNanoTime != 0L && cfg.windSpeed > 0) {
             double dt = Math.min(0.05, (nowNano - lastNanoTime) / 1_000_000_000.0);
-            fluidTime += dt * (cfg.windSpeed / 80.0);
+            fluidTime += dt * (cfg.windSpeed / 100.0);
         }
         lastNanoTime = nowNano;
 
         float t = (float) fluidTime;
-        float windAngle = MathHelper.sin(t * 0.14f) * 0.35f + 0.55f;
+        float windAngle = 0.62f + MathHelper.sin(t * 0.12f) * 0.28f;
         float dirX = MathHelper.cos(windAngle);
         float dirZ = MathHelper.sin(windAngle);
+        float perpX = -dirZ;
+        float perpZ = dirX;
 
         Vec3d cam = context.camera().getPos();
         Matrix4f matrix = context.matrixStack().peek().getPositionMatrix();
@@ -204,7 +206,7 @@ public class DenseGrassClient implements ClientModInitializer {
         float cStr = cfg.clumpStrength / 1000.0f;
         float leanStr = (cfg.randomLean / 1000.0f) * styleLean;
         float windStr = (cfg.windStrength / 1000.0f) * styleWind;
-        float freq = 0.22f + (1.0f - (cfg.waveFluidity / 1000.0f)) * 0.25f;
+        float freq = 0.18f + (1.0f - (cfg.waveFluidity / 1000.0f)) * 0.22f;
         float turbStr = cfg.gustTurbulence / 1000.0f;
 
         for (int i = 0; i != totalBlocks; i++) {
@@ -254,15 +256,18 @@ public class DenseGrassClient implements ClientModInitializer {
                 float leanX = MathHelper.cos(angle) * leanMag;
                 float leanZ = MathHelper.sin(angle) * leanMag;
 
-                float w1 = MathHelper.sin(wx * freq + wz * (freq * 0.65f) - t * 2.2f);
-                float w2 = MathHelper.cos(wz * (freq * 1.15f) - wx * (freq * 0.45f) - t * 1.65f);
-                float micro = MathHelper.sin((wx - wz) * (freq * 2.1f) + t * 2.9f + clumpVal * 3.0f) * 0.35f * turbStr;
+                float projMain = wx * dirX + wz * dirZ;
+                float projCross = wx * perpX + wz * perpZ;
 
-                float waveX = (w1 * 0.65f + w2 * 0.35f + micro) * windStr * height * 0.65f;
-                float waveZ = (w2 * 0.65f - w1 * 0.35f + micro) * windStr * height * 0.65f;
+                float swell = MathHelper.sin(projMain * freq - t * 2.4f) * 0.5f + 0.5f;
+                float ripple = MathHelper.sin((projMain * 0.75f + projCross * 0.65f) * (freq * 1.45f) - t * 1.85f) * 0.5f + 0.5f;
+                float flutter = MathHelper.sin(projMain * (freq * 2.6f) - t * 3.4f + (wx + wz) * 0.25f) * 0.18f * turbStr;
 
-                float bendX = leanX + dirX * (windStr * height * 0.28f) + waveX;
-                float bendZ = leanZ + dirZ * (windStr * height * 0.28f) + waveZ;
+                float mainPush = (0.22f + swell * 0.58f + ripple * 0.28f + flutter) * windStr * height;
+                float sideSway = (MathHelper.cos(projCross * (freq * 1.2f) - t * 1.7f) * 0.24f * (0.4f + turbStr)) * windStr * height;
+
+                float bendX = leanX + dirX * mainPush + perpX * sideSway;
+                float bendZ = leanZ + dirZ * mainPush + perpZ * sideSway;
 
                 if (cfg.physicalEnabled) {
                     float pushMult = cfg.entityPush / 1000.0f;
@@ -314,12 +319,12 @@ public class DenseGrassClient implements ClientModInitializer {
                 float ry = (float) (wy - cam.y);
                 float rz = (float) (wz - cam.z);
 
-                float halfW = baseW * 0.5f * (isFarLOD ? 1.35f : 1.0f);
+                float halfW = baseW * 0.55f * (isFarLOD ? 1.35f : 1.0f);
                 float sideX = -MathHelper.sin(angle) * halfW;
                 float sideZ = MathHelper.cos(angle) * halfW;
 
-                float shadeVar = 0.88f + (bladeHash * 0.24f);
-                float rootDark = 0.72f - (cfg.rootShadow / 1000.0f) * 0.28f;
+                float shadeVar = 0.85f + (bladeHash * 0.30f);
+                float rootDark = 0.65f - (cfg.rootShadow / 1000.0f) * 0.25f;
                 float rBase = surf.r * rootDark * shadeVar;
                 float gBase = surf.g * rootDark * shadeVar;
                 float bBase = surf.b * rootDark * shadeVar;
@@ -334,10 +339,10 @@ public class DenseGrassClient implements ClientModInitializer {
                 gGreen = MathHelper.clamp(gGreen + gold * 0.16f, 0.0f, 1.0f);
 
                 float sun = (cfg.sunlitTip - 500.0f) / 500.0f;
-                float sunMult = 1.0f + sun * 0.45f;
-                rGreen = MathHelper.clamp(rGreen * sunMult + Math.max(0.0f, sun) * 0.12f, 0.0f, 1.0f);
-                gGreen = MathHelper.clamp(gGreen * sunMult + Math.max(0.0f, sun) * 0.14f, 0.0f, 1.0f);
-                bGreen = MathHelper.clamp(bGreen * sunMult + Math.max(0.0f, sun) * 0.05f, 0.0f, 1.0f);
+                float sunMult = 1.0f + sun * 0.48f;
+                rGreen = MathHelper.clamp(rGreen * sunMult + Math.max(0.0f, sun) * 0.14f, 0.0f, 1.0f);
+                gGreen = MathHelper.clamp(gGreen * sunMult + Math.max(0.0f, sun) * 0.16f, 0.0f, 1.0f);
+                bGreen = MathHelper.clamp(bGreen * sunMult + Math.max(0.0f, sun) * 0.06f, 0.0f, 1.0f);
 
                 float tone = cfg.tipColorTone / 1000.0f;
                 float rTip, gTip, bTip;
@@ -359,36 +364,47 @@ public class DenseGrassClient implements ClientModInitializer {
                     buffer.vertex(matrix, rx + bendX, ry + height, rz + bendZ).color(rTip, gTip, bTip, 1.0f);
                 } else {
                     float arch = 0.42f + (cfg.curveArch / 1000.0f) * 0.20f;
-                    float midY = ry + height * 0.52f;
-                    float midX = rx + bendX * arch;
-                    float midZ = rz + bendZ * arch;
+                    float y1 = ry + height * 0.36f;
+                    float x1 = rx + bendX * (arch * 0.55f);
+                    float z1 = rz + bendZ * (arch * 0.55f);
 
-                    float midTaper = 0.85f - (cfg.tipSharpness / 1000.0f) * 0.25f;
-                    float topTaper = (cfg.grassStyle == DenseGrassConfig.GrassStyle.RIBBON) ? 0.65f : (0.55f - (cfg.tipSharpness / 1000.0f) * 0.45f);
-                    float mSideX = sideX * midTaper;
-                    float mSideZ = sideZ * midTaper;
-                    float tSideX = sideX * topTaper;
-                    float tSideZ = sideZ * topTaper;
+                    float y2 = ry + height * 0.70f;
+                    float x2 = rx + bendX * arch;
+                    float z2 = rz + bendZ * arch;
 
-                    float rMid = MathHelper.lerp(0.50f, rBase, rTip);
-                    float gMid = MathHelper.lerp(0.50f, gBase, gTip);
-                    float bMid = MathHelper.lerp(0.50f, bBase, bTip);
+                    float topTaper = (cfg.grassStyle == DenseGrassConfig.GrassStyle.RIBBON) ? 0.68f : (0.55f - (cfg.tipSharpness / 1000.0f) * 0.45f);
+                    float s1X = sideX * 0.92f, s1Z = sideZ * 0.92f;
+                    float s2X = sideX * 0.80f, s2Z = sideZ * 0.80f;
+                    float s3X = sideX * topTaper, s3Z = sideZ * topTaper;
+
+                    float rB1 = MathHelper.lerp(0.32f, rBase, rTip);
+                    float gB1 = MathHelper.lerp(0.32f, gBase, gTip);
+                    float bB1 = MathHelper.lerp(0.32f, bBase, bTip);
+
+                    float rB2 = MathHelper.lerp(0.68f, rBase, rTip);
+                    float gB2 = MathHelper.lerp(0.68f, gBase, gTip);
+                    float bB2 = MathHelper.lerp(0.68f, bBase, bTip);
 
                     buffer.vertex(matrix, rx - sideX, ry, rz - sideZ).color(rBase, gBase, bBase, 1.0f);
                     buffer.vertex(matrix, rx + sideX, ry, rz + sideZ).color(rBase, gBase, bBase, 1.0f);
-                    buffer.vertex(matrix, midX + mSideX, midY, midZ + mSideZ).color(rMid, gMid, bMid, 1.0f);
-
+                    buffer.vertex(matrix, x1 + s1X, y1, z1 + s1Z).color(rB1, gB1, bB1, 1.0f);
                     buffer.vertex(matrix, rx - sideX, ry, rz - sideZ).color(rBase, gBase, bBase, 1.0f);
-                    buffer.vertex(matrix, midX + mSideX, midY, midZ + mSideZ).color(rMid, gMid, bMid, 1.0f);
-                    buffer.vertex(matrix, midX - mSideX, midY, midZ - mSideZ).color(rMid, gMid, bMid, 1.0f);
+                    buffer.vertex(matrix, x1 + s1X, y1, z1 + s1Z).color(rB1, gB1, bB1, 1.0f);
+                    buffer.vertex(matrix, x1 - s1X, y1, z1 - s1Z).color(rB1, gB1, bB1, 1.0f);
 
-                    buffer.vertex(matrix, midX - mSideX, midY, midZ - mSideZ).color(rMid, gMid, bMid, 1.0f);
-                    buffer.vertex(matrix, midX + mSideX, midY, midZ + mSideZ).color(rMid, gMid, bMid, 1.0f);
-                    buffer.vertex(matrix, rx + bendX + tSideX, ry + height, rz + bendZ + tSideZ).color(rTip, gTip, bTip, 1.0f);
+                    buffer.vertex(matrix, x1 - s1X, y1, z1 - s1Z).color(rB1, gB1, bB1, 1.0f);
+                    buffer.vertex(matrix, x1 + s1X, y1, z1 + s1Z).color(rB1, gB1, bB1, 1.0f);
+                    buffer.vertex(matrix, x2 + s2X, y2, z2 + s2Z).color(rB2, gB2, bB2, 1.0f);
+                    buffer.vertex(matrix, x1 - s1X, y1, z1 - s1Z).color(rB1, gB1, bB1, 1.0f);
+                    buffer.vertex(matrix, x2 + s2X, y2, z2 + s2Z).color(rB2, gB2, bB2, 1.0f);
+                    buffer.vertex(matrix, x2 - s2X, y2, z2 - s2Z).color(rB2, gB2, bB2, 1.0f);
 
-                    buffer.vertex(matrix, midX - mSideX, midY, midZ - mSideZ).color(rMid, gMid, bMid, 1.0f);
-                    buffer.vertex(matrix, rx + bendX + tSideX, ry + height, rz + bendZ + tSideZ).color(rTip, gTip, bTip, 1.0f);
-                    buffer.vertex(matrix, rx + bendX - tSideX, ry + height, rz + bendZ - tSideZ).color(rTip, gTip, bTip, 1.0f);
+                    buffer.vertex(matrix, x2 - s2X, y2, z2 - s2Z).color(rB2, gB2, bB2, 1.0f);
+                    buffer.vertex(matrix, x2 + s2X, y2, z2 + s2Z).color(rB2, gB2, bB2, 1.0f);
+                    buffer.vertex(matrix, rx + bendX + s3X, ry + height, rz + bendZ + s3Z).color(rTip, gTip, bTip, 1.0f);
+                    buffer.vertex(matrix, x2 - s2X, y2, z2 - s2Z).color(rB2, gB2, bB2, 1.0f);
+                    buffer.vertex(matrix, rx + bendX + s3X, ry + height, rz + bendZ + s3Z).color(rTip, gTip, bTip, 1.0f);
+                    buffer.vertex(matrix, rx + bendX - s3X, ry + height, rz + bendZ - s3Z).color(rTip, gTip, bTip, 1.0f);
                 }
             }
         }
