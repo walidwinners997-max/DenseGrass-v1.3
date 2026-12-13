@@ -13,6 +13,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.BufferBuilder;
+import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
@@ -146,6 +147,7 @@ public class DenseGrassClient implements ClientModInitializer {
             i++;
         }
     }
+
     private void onAfterEntities(WorldRenderContext context) {
         DenseGrassConfig cfg = DenseGrassConfig.INSTANCE;
         if (!cfg.enabled) {
@@ -239,7 +241,7 @@ public class DenseGrassClient implements ClientModInitializer {
 
         if (hasVertices[0]) {
             RenderSystem.setShaderMatrix(positionMatrix);
-            net.minecraft.client.render.BufferRenderer.drawWithGlobalProgram(buffer.end());
+            BufferRenderer.drawWithGlobalProgram(buffer.end());
         }
 
         RenderSystem.enableCull();
@@ -459,4 +461,56 @@ public class DenseGrassClient implements ClientModInitializer {
     private float getStyleHeightMultiplier(DenseGrassConfig.GrassStyle style) {
         if (style == DenseGrassConfig.GrassStyle.SHORT_LAWN) return 0.45f;
         if (style == DenseGrassConfig.GrassStyle.WILD_MEADOW) return 1.35f;
-        
+        if (style == DenseGrassConfig.GrassStyle.VELVET_RIBBONS) return 1.10f;
+        return 0.90f;
+    }
+
+    private float getStyleWidthMultiplier(DenseGrassConfig.GrassStyle style) {
+        if (style == DenseGrassConfig.GrassStyle.VELVET_RIBBONS) return 0.14f;
+        if (style == DenseGrassConfig.GrassStyle.WILD_MEADOW) return 0.08f;
+        if (style == DenseGrassConfig.GrassStyle.SHORT_LAWN) return 0.06f;
+        return 0.055f;
+    }
+
+    private float getMovementMultiplier(DenseGrassConfig.MovementStyle style, float t) {
+        if (style == DenseGrassConfig.MovementStyle.GUST_FLOW) {
+            return 0.7f + 0.6f * (float) Math.sin(t * 0.7);
+        }
+        if (style == DenseGrassConfig.MovementStyle.BREEZE_SWAY) {
+            return 0.85f + 0.25f * (float) Math.cos(t * 1.9);
+        }
+        return 1.0f;
+    }
+
+    private int computeGrassBaseColor(ClientWorld world, BlockPos pos, BlockState groundState, DenseGrassConfig cfg, float lightMult) {
+        int biomeColor = 0x7CBD6B;
+        try {
+            RegistryEntry<Biome> entry = world.getBiome(pos);
+            int raw = entry.value().getFoliageColor();
+            if (raw != 0) {
+                biomeColor = raw;
+            }
+        } catch (Exception ignored) {
+        }
+
+        int rootTint = 0x4A3525;
+        if (groundState.isOf(Blocks.MOSS_BLOCK)) {
+            rootTint = 0x3B5928;
+        }
+
+        float rootBlend = Math.min(1.0f, cfg.rootBlendPct / 100.0f) * 0.55f;
+        int mixed = lerpColor(biomeColor, rootTint, rootBlend);
+
+        if (cfg.snowyFrostTips && world.getBiome(pos).value().isCold(pos)) {
+            mixed = lerpColor(mixed, 0xE6F2FF, 0.25f);
+        }
+
+        return scaleRgb(mixed, lightMult, 1.0f);
+    }
+
+    private int computeTipColor(int baseColor, DenseGrassConfig cfg) {
+        float gradFactor = Math.min(1.0f, cfg.tipGradientPct / 100.0f);
+        int brightened = scaleRgb(baseColor, 1.0f + 0.25f * gradFactor, 1.0f);
+
+        int accentColor = brightened;
+        if (cfg.tipAccent == Dense
