@@ -113,6 +113,7 @@ public class DenseGrassConfigScreen extends Screen {
             this.addDrawableChild(new IntSlider(leftX, rowY, btnW, 20, "Sheen", cfg.sheenIntensityPct, 0, 100, "%", v -> cfg.sheenIntensityPct = v));
             this.addDrawableChild(new IntSlider(rightX, rowY, btnW, 20, "Hue Jitter", cfg.hueJitterDeg, 0, 45, " deg", v -> cfg.hueJitterDeg = v));
         }
+
         if (page == 1) {
             this.addDrawableChild(ButtonWidget.builder(
                     Text.literal("Entity Physics: " + (cfg.entityPhysics ? "ON" : "OFF")),
