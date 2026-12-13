@@ -14,42 +14,43 @@ public class DenseGrassConfig {
     public static DenseGrassConfig INSTANCE = new DenseGrassConfig();
 
     public enum GrassStyle {
+        RIBBON,
         VELVET,
         SILK,
         WILD,
-        SHORT,
-        MEADOW
+        SHORT
     }
 
     public boolean enabled = true;
-    public GrassStyle grassStyle = GrassStyle.VELVET;
+    public GrassStyle grassStyle = GrassStyle.RIBBON;
 
     public int renderChunks = 4;
-    public int density = 32;
-    public int bladeHeight = 52;
-    public int bladeWidth = 115;
+    public int density = 45;
+    public int bladeHeight = 55;
+    public int bladeWidth = 135;
     public int heightVariation = 450;
     public int clumpScale = 180;
     public int clumpStrength = 600;
-    public int randomLean = 550;
+    public int randomLean = 450;
 
-    public int windSpeed = 120;
-    public int windStrength = 280;
-    public int waveFluidity = 500;
-    public int gustTurbulence = 300;
+    public int windSpeed = 160;
+    public int windStrength = 320;
+    public int waveFluidity = 650;
+    public int gustTurbulence = 250;
 
     public boolean physicalEnabled = true;
     public int entityPush = 850;
     public float bendDurationSec = 4.0f;
     public int recoverySmoothness = 600;
 
-    public int tipSharpness = 550;
-    public int curveArch = 500;
+    public int tipSharpness = 300;
+    public int curveArch = 550;
 
     public int tipColorTone = 500;
+    public int sunlitTip = 620;
     public int greenSaturation = 550;
-    public int rootShadow = 150;
-    public int goldenTip = 300;
+    public int rootShadow = 180;
+    public int goldenTip = 350;
 
     public static DenseGrassConfig get() {
         if (INSTANCE == null) {
@@ -60,29 +61,30 @@ public class DenseGrassConfig {
 
     public void resetDefaults() {
         this.enabled = true;
-        this.grassStyle = GrassStyle.VELVET;
+        this.grassStyle = GrassStyle.RIBBON;
         this.renderChunks = 4;
-        this.density = 32;
-        this.bladeHeight = 52;
-        this.bladeWidth = 115;
+        this.density = 45;
+        this.bladeHeight = 55;
+        this.bladeWidth = 135;
         this.heightVariation = 450;
         this.clumpScale = 180;
         this.clumpStrength = 600;
-        this.randomLean = 550;
-        this.windSpeed = 120;
-        this.windStrength = 280;
-        this.waveFluidity = 500;
-        this.gustTurbulence = 300;
+        this.randomLean = 450;
+        this.windSpeed = 160;
+        this.windStrength = 320;
+        this.waveFluidity = 650;
+        this.gustTurbulence = 250;
         this.physicalEnabled = true;
         this.entityPush = 850;
         this.bendDurationSec = 4.0f;
         this.recoverySmoothness = 600;
-        this.tipSharpness = 550;
-        this.curveArch = 500;
+        this.tipSharpness = 300;
+        this.curveArch = 550;
         this.tipColorTone = 500;
+        this.sunlitTip = 620;
         this.greenSaturation = 550;
-        this.rootShadow = 150;
-        this.goldenTip = 300;
+        this.rootShadow = 180;
+        this.goldenTip = 350;
     }
 
     public static DenseGrassConfig load() {
@@ -91,7 +93,7 @@ public class DenseGrassConfig {
                 DenseGrassConfig cfg = GSON.fromJson(reader, DenseGrassConfig.class);
                 if (cfg != null) {
                     if (cfg.grassStyle == null) {
-                        cfg.grassStyle = GrassStyle.VELVET;
+                        cfg.grassStyle = GrassStyle.RIBBON;
                     }
                     return cfg;
                 }
