@@ -41,9 +41,7 @@ public class DenseGrassConfigScreen extends Screen {
         int col1 = this.width / 2 - 155;
         int col2 = this.width / 2 + 5;
         int y = 46;
-        int step = 22;
-
-        if (activeTab == 0) {
+        int step = 22;        if (activeTab == 0) {
             this.addDrawableChild(ButtonWidget.builder(
                 Text.literal("Mod Enabled: " + (cfg.enabled ? "§aON" : "§cOFF")),
                 b -> {
@@ -99,6 +97,9 @@ public class DenseGrassConfigScreen extends Screen {
             this.addDrawableChild(new IntSlider(col2, y, 150, 18, "Curve Arch", 0, 1000, cfg.curveArch, v -> cfg.curveArch = v));
         } else if (activeTab == 4) {
             this.addDrawableChild(new IntSlider(col1, y, 310, 18, "Tip Shade (0:Black - 500:Green - 1000:White)", 0, 1000, cfg.tipColorTone, v -> cfg.tipColorTone = v));
+            y += step;
+
+            this.addDrawableChild(new IntSlider(col1, y, 310, 18, "Sunlit Tip (0:Shade - 500:Normal - 1000:Bright)", 0, 1000, cfg.sunlitTip, v -> cfg.sunlitTip = v));
             y += step;
 
             this.addDrawableChild(new IntSlider(col1, y, 150, 18, "Green Richness", 0, 1000, cfg.greenSaturation, v -> cfg.greenSaturation = v));
@@ -191,4 +192,6 @@ public class DenseGrassConfigScreen extends Screen {
         }
     }
 }
+
+
 
