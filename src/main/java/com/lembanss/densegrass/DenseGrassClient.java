@@ -48,8 +48,6 @@ public class DenseGrassClient implements ClientModInitializer {
     private static long lastNanoTime = 0L;
     private static double lastPlayerX = 0.0, lastPlayerZ = 0.0;
 
-
-
     @Override
     public void onInitializeClient() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -123,8 +121,6 @@ public class DenseGrassClient implements ClientModInitializer {
         return macro * 0.65f + micro * 0.35f;
     }
 
-
-
     private void rebuildSurfaceCache(MinecraftClient client, DenseGrassConfig cfg) {
         CACHED_SURFACE.clear();
         BlockPos pPos = client.player.getBlockPos();
@@ -182,18 +178,13 @@ public class DenseGrassClient implements ClientModInitializer {
         float maxDistSq = maxDist * maxDist;
         float meltStart = maxDist * 0.65f;
         float meltRange = maxDist - meltStart;
-
         int totalBlocks = CACHED_SURFACE.size();
-        float maxBudget = 95000.0f;
-        float balancedDensity = Math.min((float) cfg.density, Math.max(4.0f, maxBudget / Math.max(1, totalBlocks)));
 
         List<Entity> nearbyEntities = cfg.physicalEnabled ? client.world.getOtherEntities(null,
             new Box(cam.x - 16, cam.y - 8, cam.z - 16, cam.x + 16, cam.y + 8, cam.z + 16)) : List.of();
         long nowMs = System.currentTimeMillis();
 
         BufferBuilder buffer = null;
-
-
 
         float styleH = 1.0f, styleW = 1.0f, styleLean = 1.0f, styleWind = 1.0f;
         if (cfg.grassStyle == DenseGrassConfig.GrassStyle.SILK) {
@@ -231,9 +222,14 @@ public class DenseGrassClient implements ClientModInitializer {
             }
             if (0.01f > horizonFactor) continue;
 
-            float distScale = (dist > 26.0f) ? 0.50f : 1.0f;
-            int count = Math.max(1, (int) (balancedDensity * horizonFactor * distScale));
-            boolean isFarLOD = dist > 20.0f;
+            float rawDensity = cfg.density * horizonFactor;
+            if (dist > 28.0f) {
+                rawDensity = Math.min(rawDensity, 14.0f * horizonFactor);
+            } else if (dist > 16.0f) {
+                rawDensity = Math.min(rawDensity, Math.max(18.0f, cfg.density * 0.45f));
+            }
+            int count = Math.max(1, Math.min(250, (int) rawDensity));
+            boolean isFarLOD = dist > 18.0f;
 
             for (int b = 0; b != count; b++) {
                 float u = hash2D(surf.x * 197 + b * 53, surf.z * 233 - b * 29);
@@ -265,8 +261,6 @@ public class DenseGrassClient implements ClientModInitializer {
 
                 float bendX = leanX + (dirX + swirlX * 0.55f) * sway;
                 float bendZ = leanZ + (dirZ + swirlZ * 0.55f) * sway;
-
-
 
                 if (cfg.physicalEnabled) {
                     float pushMult = cfg.entityPush / 1000.0f;
@@ -304,8 +298,6 @@ public class DenseGrassClient implements ClientModInitializer {
                         }
                     }
                 }
-
-
 
                 if (buffer == null) {
                     RenderSystem.enableDepthTest();
@@ -392,6 +384,4 @@ public class DenseGrassClient implements ClientModInitializer {
         }
     }
 }
-
-
 
