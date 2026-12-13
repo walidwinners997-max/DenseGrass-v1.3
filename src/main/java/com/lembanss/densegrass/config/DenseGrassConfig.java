@@ -14,9 +14,11 @@ public class DenseGrassConfig {
 
     public enum GrassStyle { SILK_BLADES, VELVET_RIBBONS, WILD_MEADOW, SHORT_LAWN }
     public enum MovementStyle { GENTLE_BREEZE, ROLLING_WAVES, DYNAMIC_FLOW, STORMY_WIND }
+    public enum TipAccent { NATURAL, GOLDEN, SILVER, CUSTOM }
 
     public boolean enabled = true;
     public GrassStyle grassStyle = GrassStyle.SILK_BLADES;
+    public TipAccent tipAccent = TipAccent.NATURAL;
 
     public int grassBrightnessPct = 100;
     public int rootBlendPct = 100;
@@ -50,24 +52,3 @@ public class DenseGrassConfig {
     public int spreadAnglePct = 15;
     public int renderChunks = 4;
     public int distantFadePct = 75;
-
-    public static void load() {
-        if (FILE.exists()) {
-            try (FileReader reader = new FileReader(FILE)) {
-                DenseGrassConfig loaded = GSON.fromJson(reader, DenseGrassConfig.class);
-                if (loaded != null) {
-                    if (loaded.trailRecoverySec != loaded.trailRecoverySec || 1 > loaded.trailRecoverySec) loaded.trailRecoverySec = 6;
-                    if (loaded.grassStyle == null) loaded.grassStyle = GrassStyle.SILK_BLADES;
-                    if (loaded.movementStyle == null) loaded.movementStyle = MovementStyle.ROLLING_WAVES;
-                    INSTANCE = loaded;
-                }
-            } catch (Exception e) { save(); }
-        } else { save(); }
-    }
-
-    public static void save() {
-        try (FileWriter writer = new FileWriter(FILE)) {
-            GSON.toJson(INSTANCE, writer);
-        } catch (Exception ignored) {}
-    }
-}
