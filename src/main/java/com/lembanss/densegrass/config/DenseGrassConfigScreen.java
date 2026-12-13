@@ -1,4 +1,4 @@
-package com.lembans.densegrass;
+package com.lembanss.densegrass.config;
 
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
