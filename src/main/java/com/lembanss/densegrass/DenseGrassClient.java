@@ -246,7 +246,6 @@ public class DenseGrassClient implements ClientModInitializer {
 
         RenderSystem.enableCull();
     }
-
     private void processBlockColumn(
             ClientWorld world,
             int bx,
@@ -445,3 +444,120 @@ public class DenseGrassClient implements ClientModInitializer {
 
             i++;
         }
+    }
+
+    private boolean isValidGround(BlockState state, boolean growOnDirt) {
+        Block block = state.getBlock();
+        if (block == Blocks.GRASS_BLOCK || block == Blocks.MOSS_BLOCK) {
+            return true;
+        }
+        if (growOnDirt && (block == Blocks.DIRT || block == Blocks.COARSE_DIRT || block == Blocks.ROOTED_DIRT)) {
+            return true;
+        }
+        return false;
+    }
+
+    private float getStyleHeightMultiplier(DenseGrassConfig.GrassStyle style) {
+        if (style == DenseGrassConfig.GrassStyle.SHORT_LAWN) return 0.45f;
+        if (style == DenseGrassConfig.GrassStyle.WILD_MEADOW) return 1.35f;
+        if (style == DenseGrassConfig.GrassStyle.VELVET_RIBBONS) return 1.10f;
+        return 0.90f;
+    }
+
+    private float getStyleWidthMultiplier(DenseGrassConfig.GrassStyle style) {
+        if (style == DenseGrassConfig.GrassStyle.VELVET_RIBBONS) return 0.14f;
+        if (style == DenseGrassConfig.GrassStyle.WILD_MEADOW) return 0.08f;
+        if (style == DenseGrassConfig.GrassStyle.SHORT_LAWN) return 0.06f;
+        return 0.055f;
+    }
+
+    private float getMovementMultiplier(DenseGrassConfig.MovementStyle style, float t) {
+        if (style == DenseGrassConfig.MovementStyle.GUST_FLOW) {
+            return 0.7f + 0.6f * (float) Math.sin(t * 0.7);
+        }
+        if (style == DenseGrassConfig.MovementStyle.BREEZE_SWAY) {
+            return 0.85f + 0.25f * (float) Math.cos(t * 1.9);
+        }
+        return 1.0f;
+    }
+
+    private int computeGrassBaseColor(ClientWorld world, BlockPos pos, BlockState groundState, DenseGrassConfig cfg, float lightMult) {
+        int biomeColor = 0x7CBD6B;
+        try {
+            RegistryEntry<Biome> entry = world.getBiome(pos);
+            int raw = entry.value().getFoliageColor();
+            if (raw != 0) {
+                biomeColor = raw;
+            }
+        } catch (Exception ignored) {
+        }
+
+        int rootTint = 0x4A3525;
+        if (groundState.isOf(Blocks.MOSS_BLOCK)) {
+            rootTint = 0x3B5928;
+        }
+
+        float rootBlend = Math.min(1.0f, cfg.rootBlendPct / 100.0f) * 0.55f;
+        int mixed = lerpColor(biomeColor, rootTint, rootBlend);
+
+        if (cfg.snowyFrostTips && world.getBiome(pos).value().isCold(pos)) {
+            mixed = lerpColor(mixed, 0xE6F2FF, 0.25f);
+        }
+
+        return scaleRgb(mixed, lightMult, 1.0f);
+    }
+
+    private int computeTipColor(int baseColor, DenseGrassConfig cfg) {
+        float gradFactor = Math.min(1.0f, cfg.tipGradientPct / 100.0f);
+        int brightened = scaleRgb(baseColor, 1.0f + 0.25f * gradFactor, 1.0f);
+
+        int accentColor = brightened;
+        if (cfg.tipAccent == DenseGrassConfig.TipAccent.GOLDEN) {
+            accentColor = 0xF5D05A;
+        } else if (cfg.tipAccent == DenseGrassConfig.TipAccent.SILVER) {
+            accentColor = 0xDCE6F2;
+        } else if (cfg.tipAccent == DenseGrassConfig.TipAccent.CUSTOM || cfg.customTipColorEnabled) {
+            accentColor = cfg.customTipColor & 0xFFFFFF;
+        }
+
+        float blend = Math.min(1.0f, cfg.tipColorBlendPct / 100.0f);
+        int out = lerpColor(brightened, accentColor, blend);
+
+        float sheen = Math.min(1.0f, cfg.sheenIntensityPct / 100.0f) * 0.25f;
+        if (sheen > 0.01f) {
+            out = lerpColor(out, 0xFFFFFF, sheen);
+        }
+        return out;
+    }
+
+    private int applyBrightnessAndJitter(int rgb, Random rnd, DenseGrassConfig cfg) {
+        float bright = cfg.grassBrightnessPct / 100.0f;
+        float jitter = ((rnd.nextFloat() * 2.0f) - 1.0f) * (cfg.hueJitterDeg / 45.0f) * 0.12f;
+        return scaleRgb(rgb, bright + jitter, 1.0f);
+    }
+
+    private static int lerpColor(int c1, int c2, float t) {
+        float clamped = Math.max(0.0f, Math.min(1.0f, t));
+        int r1 = (c1 >> 16) & 0xFF;
+        int g1 = (c1 >> 8) & 0xFF;
+        int b1 = c1 & 0xFF;
+
+        int r2 = (c2 >> 16) & 0xFF;
+        int g2 = (c2 >> 8) & 0xFF;
+        int b2 = c2 & 0xFF;
+
+        int r = Math.round(r1 + (r2 - r1) * clamped);
+        int g = Math.round(g1 + (g2 - g1) * clamped);
+        int b = Math.round(b1 + (b2 - b1) * clamped);
+        return (0xFF << 24) | ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF);
+    }
+
+    private static int scaleRgb(int rgb, float scale, float alpha) {
+        int r = Math.min(255, Math.max(0, Math.round(((rgb >> 16) & 0xFF) * scale)));
+        int g = Math.min(255, Math.max(0, Math.round(((rgb >> 8) & 0xFF) * scale)));
+        int b = Math.min(255, Math.max(0, Math.round((rgb & 0xFF) * scale)));
+        int a = Math.min(255, Math.max(0, Math.round(alpha * 255.0f)));
+        return (a << 24) | (r << 16) | (g << 8) | b;
+    }
+}
+}
