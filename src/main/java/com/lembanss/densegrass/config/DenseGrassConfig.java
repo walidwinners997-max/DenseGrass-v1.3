@@ -1,4 +1,4 @@
-package com.lembans.densegrass;
+package com.lembanss.densegrass.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
