@@ -163,12 +163,12 @@ public class DenseGrassClient implements ClientModInitializer {
         long nowNano = System.nanoTime();
         if (lastNanoTime != 0L && cfg.windSpeed > 0) {
             double dt = Math.min(0.05, (nowNano - lastNanoTime) / 1_000_000_000.0);
-            fluidTime += dt * (cfg.windSpeed / 100.0);
+            fluidTime += dt * (cfg.windSpeed / 80.0);
         }
         lastNanoTime = nowNano;
 
         float t = (float) fluidTime;
-        float windAngle = MathHelper.sin(t * 0.18f) * 0.85f + 0.52f;
+        float windAngle = MathHelper.sin(t * 0.14f) * 0.35f + 0.55f;
         float dirX = MathHelper.cos(windAngle);
         float dirZ = MathHelper.sin(windAngle);
 
@@ -188,23 +188,23 @@ public class DenseGrassClient implements ClientModInitializer {
 
         float styleH = 1.0f, styleW = 1.0f, styleLean = 1.0f, styleWind = 1.0f;
         if (cfg.grassStyle == DenseGrassConfig.GrassStyle.SILK) {
-            styleH = 1.25f; styleW = 0.82f; styleLean = 1.25f; styleWind = 1.35f;
+            styleH = 1.25f; styleW = 0.85f; styleLean = 1.25f; styleWind = 1.35f;
         } else if (cfg.grassStyle == DenseGrassConfig.GrassStyle.WILD) {
             styleH = 1.15f; styleW = 1.05f; styleLean = 1.75f; styleWind = 1.15f;
         } else if (cfg.grassStyle == DenseGrassConfig.GrassStyle.SHORT) {
             styleH = 0.55f; styleW = 1.15f; styleLean = 0.80f; styleWind = 0.70f;
-        } else if (cfg.grassStyle == DenseGrassConfig.GrassStyle.MEADOW) {
-            styleH = 1.10f; styleW = 1.20f; styleLean = 1.35f; styleWind = 1.20f;
+        } else if (cfg.grassStyle == DenseGrassConfig.GrassStyle.VELVET) {
+            styleH = 0.95f; styleW = 1.10f; styleLean = 1.10f; styleWind = 1.05f;
         }
 
         float baseH = (cfg.bladeHeight / 100.0f) * styleH;
-        float baseW = (cfg.bladeWidth / 1500.0f) * styleW;
+        float baseW = (cfg.bladeWidth / 1200.0f) * styleW;
         float hVar = cfg.heightVariation / 1000.0f;
         float cScale = cfg.clumpScale / 1000.0f;
         float cStr = cfg.clumpStrength / 1000.0f;
         float leanStr = (cfg.randomLean / 1000.0f) * styleLean;
         float windStr = (cfg.windStrength / 1000.0f) * styleWind;
-        float waveFreq = 0.16f + (1.0f - (cfg.waveFluidity / 1000.0f)) * 0.28f;
+        float freq = 0.22f + (1.0f - (cfg.waveFluidity / 1000.0f)) * 0.25f;
         float turbStr = cfg.gustTurbulence / 1000.0f;
 
         for (int i = 0; i != totalBlocks; i++) {
@@ -223,13 +223,15 @@ public class DenseGrassClient implements ClientModInitializer {
             if (0.01f > horizonFactor) continue;
 
             float rawDensity = cfg.density * horizonFactor;
-            if (dist > 28.0f) {
-                rawDensity = Math.min(rawDensity, 14.0f * horizonFactor);
-            } else if (dist > 16.0f) {
-                rawDensity = Math.min(rawDensity, Math.max(18.0f, cfg.density * 0.45f));
+            if (dist > 26.0f) {
+                rawDensity = Math.min(rawDensity, 12.0f * horizonFactor);
+            } else if (dist > 14.0f) {
+                rawDensity = Math.min(rawDensity, Math.max(16.0f, cfg.density * 0.42f));
             }
-            int count = Math.max(1, Math.min(250, (int) rawDensity));
-            boolean isFarLOD = dist > 18.0f;
+            int count = Math.max(1, Math.min(180, (int) rawDensity));
+            boolean isFarLOD = dist > 16.0f;
+
+            float blockClump = sampleClumpField(surf.x + 0.5f, surf.z + 0.5f, cScale);
 
             for (int b = 0; b != count; b++) {
                 float u = hash2D(surf.x * 197 + b * 53, surf.z * 233 - b * 29);
@@ -239,28 +241,28 @@ public class DenseGrassClient implements ClientModInitializer {
                 float wz = (surf.z + 0.5f) + ((v - 0.5f) * 2.80f);
                 float wy = surf.y + 1.0f;
 
-                float clumpVal = sampleClumpField(wx, wz, cScale);
-                float patchFactor = 1.0f + ((clumpVal - 0.5f) * 2.0f * cStr);
                 float bladeHash = hash2D((int) (wx * 47.0f + b * 11), (int) (wz * 47.0f - b * 13));
+                float clumpVal = MathHelper.clamp(blockClump + (u - 0.5f) * 0.22f, 0.0f, 1.0f);
+                float patchFactor = 1.0f + ((clumpVal - 0.5f) * 2.0f * cStr);
                 float fineFactor = 1.0f + ((bladeHash - 0.5f) * 2.0f * hVar);
 
                 float height = baseH * Math.max(0.18f, patchFactor * fineFactor) * horizonFactor;
                 if (0.04f > height) continue;
 
                 float angle = bladeHash * 6.283185f;
-                float leanMag = (0.16f + leanStr * 0.48f) * height;
+                float leanMag = (0.14f + leanStr * 0.35f) * height;
                 float leanX = MathHelper.cos(angle) * leanMag;
                 float leanZ = MathHelper.sin(angle) * leanMag;
 
-                float phase = (wx * dirX + wz * dirZ) * waveFreq - t * 2.1f;
-                float swell1 = MathHelper.sin(phase) * 0.5f + 0.5f;
-                float swirlAngle = (wx * 0.35f + wz * 0.35f) + t * 1.45f + clumpVal * 4.0f;
-                float swirlX = MathHelper.cos(swirlAngle) * (0.35f + turbStr * 0.65f);
-                float swirlZ = MathHelper.sin(swirlAngle) * (0.35f + turbStr * 0.65f);
-                float sway = swell1 * windStr * height;
+                float w1 = MathHelper.sin(wx * freq + wz * (freq * 0.65f) - t * 2.2f);
+                float w2 = MathHelper.cos(wz * (freq * 1.15f) - wx * (freq * 0.45f) - t * 1.65f);
+                float micro = MathHelper.sin((wx - wz) * (freq * 2.1f) + t * 2.9f + clumpVal * 3.0f) * 0.35f * turbStr;
 
-                float bendX = leanX + (dirX + swirlX * 0.55f) * sway;
-                float bendZ = leanZ + (dirZ + swirlZ * 0.55f) * sway;
+                float waveX = (w1 * 0.65f + w2 * 0.35f + micro) * windStr * height * 0.65f;
+                float waveZ = (w2 * 0.65f - w1 * 0.35f + micro) * windStr * height * 0.65f;
+
+                float bendX = leanX + dirX * (windStr * height * 0.28f) + waveX;
+                float bendZ = leanZ + dirZ * (windStr * height * 0.28f) + waveZ;
 
                 if (cfg.physicalEnabled) {
                     float pushMult = cfg.entityPush / 1000.0f;
@@ -317,7 +319,7 @@ public class DenseGrassClient implements ClientModInitializer {
                 float sideZ = MathHelper.cos(angle) * halfW;
 
                 float shadeVar = 0.88f + (bladeHash * 0.24f);
-                float rootDark = 0.68f - (cfg.rootShadow / 1000.0f) * 0.28f;
+                float rootDark = 0.72f - (cfg.rootShadow / 1000.0f) * 0.28f;
                 float rBase = surf.r * rootDark * shadeVar;
                 float gBase = surf.g * rootDark * shadeVar;
                 float bBase = surf.b * rootDark * shadeVar;
@@ -328,8 +330,14 @@ public class DenseGrassClient implements ClientModInitializer {
                 float bGreen = MathHelper.clamp(surf.b * (1.0f - rich * 0.35f) * shadeVar, 0.0f, 1.0f);
 
                 float gold = (cfg.goldenTip / 1000.0f) * (0.60f + clumpVal * 0.40f);
-                rGreen = MathHelper.clamp(rGreen + gold * 0.24f, 0.0f, 1.0f);
-                gGreen = MathHelper.clamp(gGreen + gold * 0.18f, 0.0f, 1.0f);
+                rGreen = MathHelper.clamp(rGreen + gold * 0.22f, 0.0f, 1.0f);
+                gGreen = MathHelper.clamp(gGreen + gold * 0.16f, 0.0f, 1.0f);
+
+                float sun = (cfg.sunlitTip - 500.0f) / 500.0f;
+                float sunMult = 1.0f + sun * 0.45f;
+                rGreen = MathHelper.clamp(rGreen * sunMult + Math.max(0.0f, sun) * 0.12f, 0.0f, 1.0f);
+                gGreen = MathHelper.clamp(gGreen * sunMult + Math.max(0.0f, sun) * 0.14f, 0.0f, 1.0f);
+                bGreen = MathHelper.clamp(bGreen * sunMult + Math.max(0.0f, sun) * 0.05f, 0.0f, 1.0f);
 
                 float tone = cfg.tipColorTone / 1000.0f;
                 float rTip, gTip, bTip;
@@ -350,14 +358,17 @@ public class DenseGrassClient implements ClientModInitializer {
                     buffer.vertex(matrix, rx + sideX, ry, rz + sideZ).color(rBase, gBase, bBase, 1.0f);
                     buffer.vertex(matrix, rx + bendX, ry + height, rz + bendZ).color(rTip, gTip, bTip, 1.0f);
                 } else {
-                    float arch = 0.38f + (cfg.curveArch / 1000.0f) * 0.22f;
-                    float midY = ry + height * 0.54f;
+                    float arch = 0.42f + (cfg.curveArch / 1000.0f) * 0.20f;
+                    float midY = ry + height * 0.52f;
                     float midX = rx + bendX * arch;
                     float midZ = rz + bendZ * arch;
 
-                    float sharp = 0.65f - (cfg.tipSharpness / 1000.0f) * 0.35f;
-                    float mSideX = sideX * sharp;
-                    float mSideZ = sideZ * sharp;
+                    float midTaper = 0.85f - (cfg.tipSharpness / 1000.0f) * 0.25f;
+                    float topTaper = (cfg.grassStyle == DenseGrassConfig.GrassStyle.RIBBON) ? 0.65f : (0.55f - (cfg.tipSharpness / 1000.0f) * 0.45f);
+                    float mSideX = sideX * midTaper;
+                    float mSideZ = sideZ * midTaper;
+                    float tSideX = sideX * topTaper;
+                    float tSideZ = sideZ * topTaper;
 
                     float rMid = MathHelper.lerp(0.50f, rBase, rTip);
                     float gMid = MathHelper.lerp(0.50f, gBase, gTip);
@@ -373,7 +384,11 @@ public class DenseGrassClient implements ClientModInitializer {
 
                     buffer.vertex(matrix, midX - mSideX, midY, midZ - mSideZ).color(rMid, gMid, bMid, 1.0f);
                     buffer.vertex(matrix, midX + mSideX, midY, midZ + mSideZ).color(rMid, gMid, bMid, 1.0f);
-                    buffer.vertex(matrix, rx + bendX, ry + height, rz + bendZ).color(rTip, gTip, bTip, 1.0f);
+                    buffer.vertex(matrix, rx + bendX + tSideX, ry + height, rz + bendZ + tSideZ).color(rTip, gTip, bTip, 1.0f);
+
+                    buffer.vertex(matrix, midX - mSideX, midY, midZ - mSideZ).color(rMid, gMid, bMid, 1.0f);
+                    buffer.vertex(matrix, rx + bendX + tSideX, ry + height, rz + bendZ + tSideZ).color(rTip, gTip, bTip, 1.0f);
+                    buffer.vertex(matrix, rx + bendX - tSideX, ry + height, rz + bendZ - tSideZ).color(rTip, gTip, bTip, 1.0f);
                 }
             }
         }
