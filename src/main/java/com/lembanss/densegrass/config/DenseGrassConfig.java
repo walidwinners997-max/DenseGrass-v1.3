@@ -11,7 +11,8 @@ import java.io.IOException;
 public class DenseGrassConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final File CONFIG_FILE = new File(FabricLoader.getInstance().getConfigDir().toFile(), "densegrass.json");
-    private static DenseGrassConfig INSTANCE;
+    public static DenseGrassConfig INSTANCE = new DenseGrassConfig();
+
 
     public boolean enabled = true;
     public int renderChunks = 4;
