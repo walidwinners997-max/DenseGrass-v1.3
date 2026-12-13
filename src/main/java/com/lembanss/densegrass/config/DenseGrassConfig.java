@@ -18,11 +18,11 @@ public class DenseGrassConfig {
     public boolean enabled = true;
     public GrassStyle grassStyle = GrassStyle.VELVET_TUFTS;
 
-    public int grassBrightnessPct = 100;
-    public int rootShadowPct = 98;
-    public int gradientTipPct = 65;
-    public int colorVariationPct = 22;
-    public int sheenIntensityPct = 80;
+    public int grassBrightnessPct = 98;
+    public int rootShadowPct = 95;
+    public int gradientTipPct = 70;
+    public int hueJitterDeg = 24;
+    public int sheenIntensityPct = 75;
     public boolean customTipColorEnabled = false;
     public int customTipColor = 0xE6D87A;
     public int tipColorBlendPct = 65;
@@ -43,11 +43,11 @@ public class DenseGrassConfig {
     public boolean animateDistantGrass = false;
     public boolean enableParticles = true;
 
-    public int grassDensity = 24;
-    public int grassHeightPct = 100;
-    public int heightVariationPct = 55;
-    public int grassThicknessPct = 100;
-    public int spreadAnglePct = 55;
+    public int grassDensity = 32;
+    public int grassHeightPct = 115;
+    public int heightVariationPct = 35;
+    public int grassThicknessPct = 115;
+    public int spreadAnglePct = 40;
     public int renderChunks = 4;
     public int distantFadePct = 75;
 
