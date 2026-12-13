@@ -52,3 +52,38 @@ public class DenseGrassConfig {
     public int spreadAnglePct = 15;
     public int renderChunks = 4;
     public int distantFadePct = 75;
+
+    public static void load() {
+        if (FILE.exists()) {
+            try (FileReader reader = new FileReader(FILE)) {
+                DenseGrassConfig loaded = GSON.fromJson(reader, DenseGrassConfig.class);
+                if (loaded != null) {
+                    if (4 > loaded.trailRecoverySec) loaded.trailRecoverySec = 4;
+                    if (loaded.trailRecoverySec > 60) loaded.trailRecoverySec = 60;
+                    if (loaded.grassStyle == null) loaded.grassStyle = GrassStyle.SILK_BLADES;
+                    if (loaded.movementStyle == null) loaded.movementStyle = MovementStyle.ROLLING_WAVES;
+                    if (loaded.tipAccent == null) {
+                        loaded.tipAccent = loaded.customTipColorEnabled ? TipAccent.CUSTOM : TipAccent.NATURAL;
+                    }
+                    if (loaded.tipAccent == TipAccent.GOLDEN && !loaded.customTipColorEnabled) {
+                        loaded.customTipColor = 0xF5D05A;
+                    } else if (loaded.tipAccent == TipAccent.SILVER && !loaded.customTipColorEnabled) {
+                        loaded.customTipColor = 0xDCE6F2;
+                    }
+                    INSTANCE = loaded;
+                }
+            } catch (Exception e) {
+                save();
+            }
+        } else {
+            save();
+        }
+    }
+
+    public static void save() {
+        try (FileWriter writer = new FileWriter(FILE)) {
+            GSON.toJson(INSTANCE, writer);
+        } catch (Exception ignored) {
+        }
+    }
+}
