@@ -16,7 +16,7 @@ public class DenseGrassConfigScreen extends Screen {
     private static final String[] TABS = {"1. Style", "2. Color", "3. Physics", "4. Wind", "5. Custom"};
 
     public DenseGrassConfigScreen(Screen parent) {
-        super(Text.literal("Dense Grass Pro — Golden Edition"));
+        super(Text.literal("Dense Grass v2.0 — Clean Edition"));
         this.parent = parent;
     }
 
@@ -27,12 +27,14 @@ public class DenseGrassConfigScreen extends Screen {
         int tabW = Math.min(92, (w - 40) / 5);
         int startTabX = (w - (tabW * 5 + 16)) / 2;
 
-        for (int i = 0; i < 5; i++) {
+        int i = 0;
+        while (i != 5) {
             final int idx = i;
             ButtonWidget b = ButtonWidget.builder(Text.literal(TABS[i]), btn -> { this.tab = idx; this.clearAndInit(); })
                     .dimensions(startTabX + i * (tabW + 4), 28, tabW, 20).build();
             b.active = (this.tab != idx);
             this.addDrawableChild(b);
+            i++;
         }
 
         int itemW = Math.min(280, w - 40);
@@ -46,9 +48,9 @@ public class DenseGrassConfigScreen extends Screen {
                 cfg.grassStyle = vals[(cfg.grassStyle.ordinal() + 1) % vals.length];
             });
         } else if (tab == 1) {
-            addSlider(x, y, itemW, "Brightness %", cfg.grassBrightnessPct, 20, 250, v -> cfg.grassBrightnessPct = v);
-            addSlider(x, y + step, itemW, "Root Blend %", cfg.rootShadowPct, 40, 100, v -> cfg.rootShadowPct = v);
-            addSlider(x, y + step * 2, itemW, "Gradient Tip %", cfg.gradientTipPct, 0, 150, v -> cfg.gradientTipPct = v);
+            addSlider(x, y, itemW, "Brightness %", cfg.grassBrightnessPct, 0, 250, v -> cfg.grassBrightnessPct = v);
+            addSlider(x, y + step, itemW, "Root Blend %", cfg.rootBlendPct, 50, 100, v -> cfg.rootBlendPct = v);
+            addSlider(x, y + step * 2, itemW, "Tip Gradient %", cfg.tipGradientPct, 0, 150, v -> cfg.tipGradientPct = v);
             addSlider(x, y + step * 3, itemW, "Hue Jitter (Deg)", cfg.hueJitterDeg, 0, 60, v -> cfg.hueJitterDeg = v);
             addSlider(x, y + step * 4, itemW, "Sunlit Sheen %", cfg.sheenIntensityPct, 0, 200, v -> cfg.sheenIntensityPct = v);
             addToggle(x, y + step * 5, itemW, "Custom Tip Color", cfg.customTipColorEnabled, v -> cfg.customTipColorEnabled = v);
