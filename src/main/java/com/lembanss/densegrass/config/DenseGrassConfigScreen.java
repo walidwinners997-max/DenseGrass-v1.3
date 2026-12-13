@@ -16,7 +16,7 @@ public class DenseGrassConfigScreen extends Screen {
     private static final String[] TABS = {"1. Style", "2. Color", "3. Physics", "4. Wind", "5. Custom"};
 
     public DenseGrassConfigScreen(Screen parent) {
-        super(Text.literal("Dense Grass v1.3.1 Pro"));
+        super(Text.literal("Dense Grass Pro — Golden Edition"));
         this.parent = parent;
     }
 
@@ -49,7 +49,7 @@ public class DenseGrassConfigScreen extends Screen {
             addSlider(x, y, itemW, "Brightness %", cfg.grassBrightnessPct, 20, 250, v -> cfg.grassBrightnessPct = v);
             addSlider(x, y + step, itemW, "Root Blend %", cfg.rootShadowPct, 40, 100, v -> cfg.rootShadowPct = v);
             addSlider(x, y + step * 2, itemW, "Gradient Tip %", cfg.gradientTipPct, 0, 150, v -> cfg.gradientTipPct = v);
-            addSlider(x, y + step * 3, itemW, "Color Variation %", cfg.colorVariationPct, 0, 100, v -> cfg.colorVariationPct = v);
+            addSlider(x, y + step * 3, itemW, "Hue Jitter (Deg)", cfg.hueJitterDeg, 0, 60, v -> cfg.hueJitterDeg = v);
             addSlider(x, y + step * 4, itemW, "Sunlit Sheen %", cfg.sheenIntensityPct, 0, 200, v -> cfg.sheenIntensityPct = v);
             addToggle(x, y + step * 5, itemW, "Custom Tip Color", cfg.customTipColorEnabled, v -> cfg.customTipColorEnabled = v);
             addSlider(x, y + step * 6, itemW, "Tip Color Blend %", cfg.tipColorBlendPct, 0, 100, v -> cfg.tipColorBlendPct = v);
