@@ -76,11 +76,11 @@ public class DenseGrassClient implements ClientModInitializer {
             return;
         }
 
-        if (client.world == null || client.player == null || client.isPaused()) {
+        if ((client.world == null) || (client.player == null) || client.isPaused()) {
             return;
         }
 
-        float targetDir = (float) cfg.windDirection + (float) Math.sin(clientTickCounter * 0.015) * 14.0f;
+        float targetDir = (float) cfg.windDirection + (float) Math.sin(clientTickCounter * 0.012) * 10.0f;
         float diff = MathHelper.wrapDegrees(targetDir - smoothedWindDirDeg);
         smoothedWindDirDeg = MathHelper.wrapDegrees(smoothedWindDirDeg + diff * 0.04f);
 
@@ -97,7 +97,7 @@ public class DenseGrassClient implements ClientModInitializer {
             recordEntityTrails(client.world, cfg);
         }
 
-        if (cfg.enableParticles && ((clientTickCounter % 3L) == 0L)) {
+        if (cfg.enableParticles && ((clientTickCounter % 4L) == 0L)) {
             spawnWindParticles(client.world, client.player, cfg);
         }
     }
@@ -105,7 +105,7 @@ public class DenseGrassClient implements ClientModInitializer {
     private void recordEntityTrails(ClientWorld world, DenseGrassConfig cfg) {
         float pushRadius = Math.max(0.5f, 1.35f * (cfg.pushRadiusPct / 100.0f));
         float pushStrength = Math.max(0.0f, Math.min(1.0f, 0.85f * (cfg.pushForcePct / 100.0f)));
-        if (pushStrength <= 0.01f) {
+        if (0.01f >= pushStrength) {
             return;
         }
 
@@ -114,7 +114,7 @@ public class DenseGrassClient implements ClientModInitializer {
                 continue;
             }
             Vec3d vel = entity.getVelocity();
-            double speedSq = vel.x * vel.x + vel.z * vel.z;
+            double speedSq = (vel.x * vel.x) + (vel.z * vel.z);
             if ((speedSq > 0.0004) || ((clientTickCounter % 4L) == 0L)) {
                 TRAILS.add(new TrailZone(
                         entity.getX(),
@@ -134,19 +134,20 @@ public class DenseGrassClient implements ClientModInitializer {
     private void spawnWindParticles(ClientWorld world, Entity player, DenseGrassConfig cfg) {
         Random rnd = new Random(clientTickCounter * 1315423911L);
         double rad = Math.toRadians(smoothedWindDirDeg);
-        double vx = Math.cos(rad) * 0.06 * (cfg.windSpeedPct / 100.0);
-        double vz = Math.sin(rad) * 0.06 * (cfg.windSpeedPct / 100.0);
+        double vx = Math.cos(rad) * 0.05 * (cfg.windSpeedPct / 100.0);
+        double vz = Math.sin(rad) * 0.05 * (cfg.windSpeedPct / 100.0);
 
-        int count = Math.min(4, 1 + (cfg.windStrengthPct / 80));
+        int count = Math.min(3, 1 + (cfg.windStrengthPct / 90));
         int i = 0;
-        while (i < count) {
-            double px = player.getX() + (rnd.nextDouble() - 0.5) * 18.0;
-            double pz = player.getZ() + (rnd.nextDouble() - 0.5) * 18.0;
-            double py = player.getY() + 0.6 + rnd.nextDouble() * 2.2;
+        while (i != count) {
+            double px = player.getX() + (rnd.nextDouble() - 0.5) * 16.0;
+            double pz = player.getZ() + (rnd.nextDouble() - 0.5) * 16.0;
+            double py = player.getY() + 0.6 + rnd.nextDouble() * 2.0;
             world.addParticle(ParticleTypes.SPORE_BLOSSOM_AIR, px, py, pz, vx, 0.01, vz);
             i++;
         }
     }
+
     private void onAfterTranslucent(WorldRenderContext context) {
         DenseGrassConfig cfg = DenseGrassConfig.INSTANCE;
         if (!cfg.enabled) {
@@ -169,11 +170,11 @@ public class DenseGrassClient implements ClientModInitializer {
         int centerChunkX = MathHelper.floor(camPos.x) >> 4;
         int centerChunkZ = MathHelper.floor(camPos.z) >> 4;
         float maxDist = chunkRadius * 16.0f;
-        float fadeStart = maxDist * Math.max(0.05f, 1.0f - (cfg.distantFadePct / 100.0f));
+        float meltStart = maxDist * 0.75f;
 
         float tickDelta = client.getRenderTickCounter().getTickDelta(true);
         float timeSec = (clientTickCounter + tickDelta) / 20.0f;
-        float rainBoost = world.hasRain(client.player.getBlockPos()) ? 1.35f : 1.0f;
+        float rainBoost = world.hasRain(client.player.getBlockPos()) ? 1.25f : 1.0f;
         float windSpeed = (cfg.windSpeedPct / 100.0f) * rainBoost;
         float windStrength = (cfg.windStrengthPct / 100.0f) * rainBoost;
         float waveScale = Math.max(0.25f, cfg.waveScalePct / 100.0f);
@@ -191,30 +192,30 @@ public class DenseGrassClient implements ClientModInitializer {
         BufferBuilder buffer = tessellator.begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
         boolean[] hasVertices = new boolean[]{false};
 
-        int maxBlades = Math.max(1, Math.min(128, cfg.grassDensity));
+        int maxBlades = Math.max(1, Math.min(96, cfg.grassDensity));
         float baseHeight = Math.max(0.15f, getStyleHeightMultiplier(cfg.grassStyle) * (cfg.grassHeightPct / 100.0f));
-        float baseWidth = Math.max(0.015f, getStyleWidthMultiplier(cfg.grassStyle) * (cfg.grassThicknessPct / 100.0f));
+        float baseWidth = Math.max(0.02f, getStyleWidthMultiplier(cfg.grassStyle) * (cfg.grassThicknessPct / 100.0f));
         float heightVar = Math.max(0.0f, cfg.heightVariationPct / 100.0f);
-        float spreadRad = (float) Math.toRadians(55.0 * (cfg.spreadAnglePct / 100.0));
+        float spreadRad = (float) Math.toRadians(55.0 * Math.max(0.0, cfg.spreadAnglePct / 100.0));
         long maxAgeTicks = Math.max(80L, cfg.trailRecoverySec * 20L);
 
         int cz = centerChunkZ - chunkRadius;
-        while (cz <= (centerChunkZ + chunkRadius)) {
+        while (cz != (centerChunkZ + chunkRadius + 1)) {
             int cx = centerChunkX - chunkRadius;
-            while (cx <= (centerChunkX + chunkRadius)) {
+            while (cx != (centerChunkX + chunkRadius + 1)) {
                 int startX = cx * 16;
                 int startZ = cz * 16;
                 int bz = startZ;
-                while (bz < (startZ + 16)) {
+                while (bz != (startZ + 16)) {
                     int bx = startX;
-                    while (bx < (startX + 16)) {
+                    while (bx != (startX + 16)) {
                         processBlockColumn(
                                 world,
                                 bx,
                                 bz,
                                 camPos,
                                 maxDist,
-                                fadeStart,
+                                meltStart,
                                 timeSec,
                                 windSpeed,
                                 windStrength,
@@ -258,7 +259,7 @@ public class DenseGrassClient implements ClientModInitializer {
             int bz,
             Vec3d camPos,
             float maxDist,
-            float fadeStart,
+            float meltStart,
             float timeSec,
             float windSpeed,
             float windStrength,
@@ -276,14 +277,14 @@ public class DenseGrassClient implements ClientModInitializer {
             boolean[] hasVertices
     ) {
         int playerY = MathHelper.floor(camPos.y);
-        int topY = Math.min(world.getTopY() - 1, playerY + 14);
-        int botY = Math.max(world.getBottomY(), playerY - 12);
+        int topY = Math.min(world.getTopY() - 1, playerY + 12);
+        int botY = Math.max(world.getBottomY(), playerY - 10);
 
         BlockPos.Mutable groundPos = new BlockPos.Mutable();
         BlockPos.Mutable abovePos = new BlockPos.Mutable();
 
         int y = topY;
-        while (y >= botY) {
+        while (y != (botY - 1)) {
             groundPos.set(bx, y, bz);
             abovePos.set(bx, y + 1, bz);
             BlockState groundState = world.getBlockState(groundPos);
@@ -295,22 +296,24 @@ public class DenseGrassClient implements ClientModInitializer {
                 double wz = bz + 0.5;
 
                 double dx = wx - camPos.x;
-                double dy = wy - camPos.y;
                 double dz = wz - camPos.z;
-                double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                double distSqHoriz = (dx * dx) + (dz * dz);
+                double maxDistSq = maxDist * maxDist;
 
-                if (dist <= maxDist) {
-                    float distFactor = 1.0f;
-                    if ((dist > fadeStart) && (maxDist > fadeStart)) {
-                        distFactor = Math.max(0.0f, 1.0f - (float) ((dist - fadeStart) / (maxDist - fadeStart)));
-                    }
-                    if (distFactor > 0.02f) {
-                        int bladesHere = Math.max(1, Math.round(maxBlades * distFactor));
+                if (maxDistSq > distSqHoriz) {
+                    double dist = Math.sqrt(distSqHoriz);
+                    float meltFactor = computeHorizonMelt(dist, meltStart, maxDist);
+
+                    if (meltFactor > 0.01f) {
+                        int lodTier = resolveLodTier(dist);
+                        float lodDensityMult = (lodTier == 0) ? 1.0f : ((lodTier == 1) ? 0.5f : 0.25f);
+                        int bladesHere = Math.max(1, Math.round(maxBlades * meltFactor * lodDensityMult));
+
                         int lightLevel = Math.max(
                                 world.getLightLevel(LightType.BLOCK, abovePos),
                                 world.getLightLevel(LightType.SKY, abovePos)
                         );
-                        float lightMult = 0.45f + (lightLevel / 15.0f) * 0.55f;
+                        float lightMult = 0.55f + (lightLevel / 15.0f) * 0.45f;
                         int baseColor = computeGrassBaseColor(world, groundPos, groundState, cfg, lightMult);
 
                         emitBladesAtPos(
@@ -325,11 +328,12 @@ public class DenseGrassClient implements ClientModInitializer {
                                 windDirX,
                                 windDirZ,
                                 bladesHere,
-                                baseHeight * distFactor,
+                                baseHeight * meltFactor,
                                 baseWidth,
                                 heightVar,
                                 spreadRad,
                                 maxAgeTicks,
+                                lodTier,
                                 baseColor,
                                 cfg,
                                 buffer,
@@ -342,6 +346,29 @@ public class DenseGrassClient implements ClientModInitializer {
             y--;
         }
     }
+
+    private int resolveLodTier(double dist) {
+        if (12.0 >= dist) {
+            return 0;
+        }
+        if (24.0 >= dist) {
+            return 1;
+        }
+        return 2;
+    }
+
+    private float computeHorizonMelt(double dist, float meltStart, float maxDist) {
+        if (meltStart >= dist) {
+            return 1.0f;
+        }
+        if (dist >= maxDist) {
+            return 0.0f;
+        }
+        float t = (float) ((dist - meltStart) / Math.max(0.001, (maxDist - meltStart)));
+        float clamped = Math.max(0.0f, Math.min(1.0f, t));
+        return 1.0f - (clamped * clamped * (3.0f - 2.0f * clamped));
+    }
+
     private void emitBladesAtPos(
             int bx,
             double wy,
@@ -359,6 +386,7 @@ public class DenseGrassClient implements ClientModInitializer {
             float heightVar,
             float spreadRad,
             long maxAgeTicks,
+            int lodTier,
             int baseColor,
             DenseGrassConfig cfg,
             BufferBuilder buffer,
@@ -368,29 +396,29 @@ public class DenseGrassClient implements ClientModInitializer {
         Random rnd = new Random(seed);
 
         int tipColor = computeTipColor(baseColor, cfg);
-        float animScale = cfg.animateDistantGrass ? 1.0f : 0.35f;
+        float animScale = (lodTier == 2) ? 0.0f : (cfg.animateDistantGrass ? 1.0f : 0.35f);
 
-        double patchNoise = (Math.sin(bx * 0.22 + bz * 0.19) + Math.cos(bx * 0.14 - bz * 0.25)) * 0.5;
+        double patchNoise = (Math.sin(bx * 0.16 + bz * 0.14) + Math.cos(bx * 0.11 - bz * 0.18)) * 0.5;
         float patchScale = 1.0f + (float) (patchNoise * Math.min(1.0f, heightVar) * 0.35);
 
         int i = 0;
-        while (i < bladesHere) {
-            float ox = rnd.nextFloat();
-            float oz = rnd.nextFloat();
+        while (i != bladesHere) {
+            float ox = 0.12f + rnd.nextFloat() * 0.76f;
+            float oz = 0.12f + rnd.nextFloat() * 0.76f;
             double px = bx + ox;
             double pz = bz + oz;
 
             float hRand = rnd.nextFloat();
             float h;
-            if (heightVar <= 0.001f) {
+            if (0.001f > heightVar) {
                 h = Math.max(0.08f, bladeHeight);
             } else if (heightVar > 1.0f) {
                 double extra = heightVar - 1.0;
                 double exp = 2.0 + Math.min(2.5, extra * 1.5);
-                double tuftMult = 0.22 + (Math.pow(hRand, exp) * 1.65);
+                double tuftMult = 0.25 + (Math.pow(hRand, exp) * 1.60);
                 h = Math.max(0.08f, (float) (bladeHeight * patchScale * tuftMult));
             } else {
-                float jitter = 0.72f + (hRand * 0.56f);
+                float jitter = 0.75f + (hRand * 0.50f);
                 float varied = (float) (bladeHeight * patchScale * jitter);
                 h = Math.max(0.08f, MathHelper.lerp(heightVar, bladeHeight, varied));
             }
@@ -399,15 +427,12 @@ public class DenseGrassClient implements ClientModInitializer {
             float yaw = (float) (rnd.nextDouble() * Math.PI * 2.0);
             float tilt = rnd.nextFloat() * spreadRad;
 
-            float phase = (float) ((px * 0.16 + pz * 0.16) / Math.max(0.25f, waveScale));
-            float wave1 = (float) Math.sin((timeSec * 1.35 * windSpeed) + phase);
-            float wave2 = (float) Math.cos((timeSec * 0.85 * windSpeed) + (phase * 0.65f));
-            float movementMod = getMovementMultiplier(cfg.movementStyle, (timeSec * windSpeed) + phase);
-            float gust = (0.70f * wave1 + 0.30f * wave2) * movementMod * windStrength * animScale * 0.16f * h;
+            float phase = (float) ((px * 0.12 + pz * 0.12) / Math.max(0.25f, waveScale));
+            float wave = (float) Math.sin((timeSec * 1.25 * windSpeed) + phase);
+            float gust = wave * windStrength * animScale * 0.16f * h;
 
-            float bendX = (windDirX * gust) + ((float) Math.cos(yaw) * (float) Math.sin(tilt) * h * 0.35f);
-            float bendZ = (windDirZ * gust) + ((float) Math.sin(yaw) * (float) Math.sin(tilt) * h * 0.35f);
-            float bendY = h;
+            float bendX = (windDirX * gust) + ((float) Math.cos(yaw) * (float) Math.sin(tilt) * h * 0.25f);
+            float bendZ = (windDirZ * gust) + ((float) Math.sin(yaw) * (float) Math.sin(tilt) * h * 0.25f);
 
             float pushOffsetX = 0.0f;
             float pushOffsetZ = 0.0f;
@@ -415,7 +440,7 @@ public class DenseGrassClient implements ClientModInitializer {
 
             if (cfg.entityPhysics && !TRAILS.isEmpty()) {
                 int tIdx = 0;
-                while (tIdx < TRAILS.size()) {
+                while (tIdx != TRAILS.size()) {
                     TrailZone zone = TRAILS.get(tIdx);
                     double dx = px - zone.x;
                     double dz = pz - zone.z;
@@ -429,7 +454,7 @@ public class DenseGrassClient implements ClientModInitializer {
                         float pushMag = falloff * (cfg.pushForcePct / 100.0f) * 0.45f;
                         pushOffsetX += (float) (dx / dist) * pushMag;
                         pushOffsetZ += (float) (dz / dist) * pushMag;
-                        flattenAmount = Math.max(flattenAmount, falloff * (cfg.flattenDepthPct / 100.0f) * 0.72f);
+                        flattenAmount = Math.max(flattenAmount, falloff * (cfg.flattenDepthPct / 100.0f) * 0.70f);
                     }
                     tIdx++;
                 }
@@ -437,11 +462,12 @@ public class DenseGrassClient implements ClientModInitializer {
 
             float tipX = bendX + pushOffsetX;
             float tipZ = bendZ + pushOffsetZ;
+            float horizMag = Math.min(h * 0.80f, (float) Math.sqrt((tipX * tipX) + (tipZ * tipZ)));
+            float bendY = (float) Math.sqrt(Math.max(0.0025f, (h * h) - (horizMag * horizMag)));
             float tipY = Math.max(0.04f, bendY * (1.0f - Math.min(0.85f, flattenAmount)));
 
             float perpX = -(float) Math.sin(yaw) * w * 0.5f;
             float perpZ = (float) Math.cos(yaw) * w * 0.5f;
-            float tipWidthScale = 0.35f;
 
             float r0x = (float) (px - camPos.x - perpX);
             float r0y = (float) (wy - camPos.y);
@@ -451,24 +477,49 @@ public class DenseGrassClient implements ClientModInitializer {
             float r1y = (float) (wy - camPos.y);
             float r1z = (float) (pz - camPos.z + perpZ);
 
-            float t0x = (float) (px - camPos.x + tipX - (perpX * tipWidthScale));
-            float t0y = (float) (wy - camPos.y + tipY);
-            float t0z = (float) (pz - camPos.z + tipZ - (perpZ * tipWidthScale));
-
-            float t1x = (float) (px - camPos.x + tipX + (perpX * tipWidthScale));
-            float t1y = (float) (wy - camPos.y + tipY);
-            float t1z = (float) (pz - camPos.z + tipZ + (perpZ * tipWidthScale));
-
             int rootCol = applyBrightnessAndJitter(baseColor, rnd, cfg);
             int tipCol = applyBrightnessAndJitter(tipColor, rnd, cfg);
 
-            buffer.vertex(r0x, r0y, r0z).color(rootCol);
-            buffer.vertex(r1x, r1y, r1z).color(rootCol);
-            buffer.vertex(t0x, t0y, t0z).color(tipCol);
+            if (lodTier == 0) {
+                float midX = tipX * 0.55f;
+                float midZ = tipZ * 0.55f;
+                float midY = tipY * 0.58f;
+                float midWidthScale = 0.68f;
 
-            buffer.vertex(r1x, r1y, r1z).color(rootCol);
-            buffer.vertex(t1x, t1y, t1z).color(tipCol);
-            buffer.vertex(t0x, t0y, t0z).color(tipCol);
+                float m0x = (float) (px - camPos.x + midX - (perpX * midWidthScale));
+                float m0y = (float) (wy - camPos.y + midY);
+                float m0z = (float) (pz - camPos.z + midZ - (perpZ * midWidthScale));
+
+                float m1x = (float) (px - camPos.x + midX + (perpX * midWidthScale));
+                float m1y = (float) (wy - camPos.y + midY);
+                float m1z = (float) (pz - camPos.z + midZ + (perpZ * midWidthScale));
+
+                float tx = (float) (px - camPos.x + tipX);
+                float ty = (float) (wy - camPos.y + tipY);
+                float tz = (float) (pz - camPos.z + tipZ);
+
+                int midCol = lerpColor(rootCol, tipCol, 0.5f);
+
+                buffer.vertex(r0x, r0y, r0z).color(rootCol);
+                buffer.vertex(r1x, r1y, r1z).color(rootCol);
+                buffer.vertex(m0x, m0y, m0z).color(midCol);
+
+                buffer.vertex(r1x, r1y, r1z).color(rootCol);
+                buffer.vertex(m1x, m1y, m1z).color(midCol);
+                buffer.vertex(m0x, m0y, m0z).color(midCol);
+
+                buffer.vertex(m0x, m0y, m0z).color(midCol);
+                buffer.vertex(m1x, m1y, m1z).color(midCol);
+                buffer.vertex(tx, ty, tz).color(tipCol);
+            } else {
+                float tx = (float) (px - camPos.x + tipX);
+                float ty = (float) (wy - camPos.y + tipY);
+                float tz = (float) (pz - camPos.z + tipZ);
+
+                buffer.vertex(r0x, r0y, r0z).color(rootCol);
+                buffer.vertex(r1x, r1y, r1z).color(rootCol);
+                buffer.vertex(tx, ty, tz).color(tipCol);
+            }
             hasVertices[0] = true;
 
             i++;
@@ -494,20 +545,10 @@ public class DenseGrassClient implements ClientModInitializer {
     }
 
     private float getStyleWidthMultiplier(DenseGrassConfig.GrassStyle style) {
-        if (style == DenseGrassConfig.GrassStyle.VELVET_RIBBONS) return 0.14f;
-        if (style == DenseGrassConfig.GrassStyle.WILD_MEADOW) return 0.08f;
-        if (style == DenseGrassConfig.GrassStyle.SHORT_LAWN) return 0.06f;
-        return 0.055f;
-    }
-
-    private float getMovementMultiplier(DenseGrassConfig.MovementStyle style, float t) {
-        if (style == DenseGrassConfig.MovementStyle.GUST_FLOW) {
-            return 0.7f + 0.6f * (float) Math.sin(t * 0.7);
-        }
-        if (style == DenseGrassConfig.MovementStyle.BREEZE_SWAY) {
-            return 0.85f + 0.25f * (float) Math.cos(t * 1.9);
-        }
-        return 1.0f;
+        if (style == DenseGrassConfig.GrassStyle.VELVET_RIBBONS) return 0.11f;
+        if (style == DenseGrassConfig.GrassStyle.WILD_MEADOW) return 0.075f;
+        if (style == DenseGrassConfig.GrassStyle.SHORT_LAWN) return 0.055f;
+        return 0.05f;
     }
 
     private int computeGrassBaseColor(ClientWorld world, BlockPos pos, BlockState groundState, DenseGrassConfig cfg, float lightMult) {
@@ -521,24 +562,21 @@ public class DenseGrassClient implements ClientModInitializer {
         } catch (Exception ignored) {
         }
 
-        int rootTint = 0x4A3525;
+        int balancedBase = scaleRgb(biomeColor, 0.78f, 1.0f);
         if (groundState.isOf(Blocks.MOSS_BLOCK)) {
-            rootTint = 0x3B5928;
+            balancedBase = lerpColor(balancedBase, 0x4D7A32, 0.35f);
         }
-
-        float rootBlend = Math.min(1.0f, cfg.rootBlendPct / 100.0f) * 0.55f;
-        int mixed = lerpColor(biomeColor, rootTint, rootBlend);
 
         if (cfg.snowyFrostTips && world.getBiome(pos).value().isCold(pos)) {
-            mixed = lerpColor(mixed, 0xE6F2FF, 0.25f);
+            balancedBase = lerpColor(balancedBase, 0xE6F2FF, 0.25f);
         }
 
-        return scaleRgb(mixed, lightMult, 1.0f);
+        return scaleRgb(balancedBase, lightMult, 1.0f);
     }
 
     private int computeTipColor(int baseColor, DenseGrassConfig cfg) {
         float gradFactor = Math.min(1.0f, cfg.tipGradientPct / 100.0f);
-        int brightened = scaleRgb(baseColor, 1.0f + 0.25f * gradFactor, 1.0f);
+        int brightened = scaleRgb(baseColor, 1.0f + 0.28f * gradFactor, 1.0f);
 
         int accentColor = brightened;
         if (cfg.tipAccent == DenseGrassConfig.TipAccent.GOLDEN) {
