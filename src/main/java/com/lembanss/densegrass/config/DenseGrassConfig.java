@@ -14,15 +14,13 @@ public class DenseGrassConfig {
     public static DenseGrassConfig INSTANCE = new DenseGrassConfig();
 
     public enum GrassType {
-        CLASSIC_RIBBON,
-        SILK_THREADS,
-        WILD_MEADOW,
-        VELVET_CARPET,
-        FINE_NEEDLES
+        BANDED_RIBBON,
+        SILK_SPIRE,
+        WILD_MEADOW
     }
 
     public boolean enabled = true;
-    public GrassType grassType = GrassType.CLASSIC_RIBBON;
+    public GrassType grassType = GrassType.BANDED_RIBBON;
 
     public int renderChunks = 4;
     public int density = 48;
@@ -36,7 +34,7 @@ public class DenseGrassConfig {
     public int windSpeed = 160;
     public int windStrength = 360;
     public int pocketTurbulence = 650;
-    public int silkFlexibility = 850;
+    public int silkFlexibility = 950;
 
     public boolean physicalEnabled = true;
     public int entityPush = 850;
@@ -63,7 +61,7 @@ public class DenseGrassConfig {
 
     public void resetDefaults() {
         this.enabled = true;
-        this.grassType = GrassType.CLASSIC_RIBBON;
+        this.grassType = GrassType.BANDED_RIBBON;
         this.renderChunks = 4;
         this.density = 48;
         this.bladeHeight = 58;
@@ -75,7 +73,7 @@ public class DenseGrassConfig {
         this.windSpeed = 160;
         this.windStrength = 360;
         this.pocketTurbulence = 650;
-        this.silkFlexibility = 850;
+        this.silkFlexibility = 950;
         this.physicalEnabled = true;
         this.entityPush = 850;
         this.bendDurationSec = 4.0f;
@@ -96,7 +94,7 @@ public class DenseGrassConfig {
         if (mode == 0) {
             this.renderChunks = 3;
             this.density = 24;
-            this.silkFlexibility = 250;
+            this.silkFlexibility = 400;
             this.particleRate = 120;
         } else if (mode == 2) {
             this.renderChunks = 5;
@@ -112,7 +110,7 @@ public class DenseGrassConfig {
                 DenseGrassConfig cfg = GSON.fromJson(reader, DenseGrassConfig.class);
                 if (cfg != null) {
                     if (cfg.grassType == null) {
-                        cfg.grassType = GrassType.CLASSIC_RIBBON;
+                        cfg.grassType = GrassType.BANDED_RIBBON;
                     }
                     return cfg;
                 }
