@@ -1,0 +1,26 @@
+{
+    "blend": {
+        "func": "add",
+        "srcrgb": "srcalpha",
+        "dstrgb": "1-srcalpha"
+    },
+    "vertex": "densegrass:core/densegrass_ribbon",
+    "fragment": "densegrass:core/densegrass_ribbon",
+    "attributes": [
+        "Position",
+        "Color",
+        "UV0",
+        "Normal"
+    ],
+    "samplers": [],
+    "uniforms": [
+        { "name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "uTime", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "uWindStrength", "type": "float", "count": 1, "values": [ 0.4 ] },
+        { "name": "uWindAngle", "type": "float", "count": 1, "values": [ 0.55 ] },
+        { "name": "uTipSway", "type": "float", "count": 1, "values": [ 0.25 ] },
+        { "name": "uPlayerPos", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
+        { "name": "uPushForce", "type": "float", "count": 1, "values": [ 0.85 ] }
+    ]
+}
