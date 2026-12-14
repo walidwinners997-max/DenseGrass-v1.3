@@ -11,6 +11,8 @@ import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.color.world.BiomeColors;
 import net.minecraft.client.render.*;
+import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
@@ -48,7 +50,7 @@ public class DenseGrassClient implements ClientModInitializer {
         int age, maxAge;
     }
 
-    private static final Identifier LEAF_TEX = Identifier.of("densegrass", "textures/particle/grass_blade.png");
+    private static Identifier LEAF_TEX_ID = null;
     private static final List<SurfaceData> CACHED_SURFACE = new ArrayList<>();
     private static final List<TrailNode> TRAIL_NODES = new ArrayList<>();
     private static final List<LeafParticle> LEAF_PARTICLES = new ArrayList<>();
@@ -79,6 +81,28 @@ public class DenseGrassClient implements ClientModInitializer {
         });
 
         WorldRenderEvents.AFTER_ENTITIES.register(this::renderDenseGrass);
+    }
+
+    private static void ensureLeafTexture(MinecraftClient client) {
+        if (LEAF_TEX_ID != null) return;
+        NativeImage img = new NativeImage(16, 16, true);
+        for (int y = 0; y != 16; y++) {
+            float fy = y / 15.0f;
+            float centerX = 7.5f + MathHelper.sin(fy * 3.14159f) * 2.5f;
+            float halfW = (1.0f - Math.abs(fy - 0.45f) * 1.4f) * 3.2f;
+            for (int x = 0; x != 16; x++) {
+                float dx = Math.abs(x - centerX);
+                if (halfW > dx) {
+                    int shade = (int) (220 + (1.0f - (dx / Math.max(0.5f, halfW))) * 35);
+                    int abgr = (255 << 24) | (shade << 16) | (shade << 8) | shade;
+                    img.setColor(x, y, abgr);
+                } else {
+                    img.setColor(x, y, 0);
+                }
+            }
+        }
+        NativeImageBackedTexture tex = new NativeImageBackedTexture(img);
+        LEAF_TEX_ID = client.getTextureManager().registerDynamicTexture("densegrass_leaf", tex);
     }
 
     private void updateWeatherAndParticles(MinecraftClient client, DenseGrassConfig cfg) {
@@ -125,7 +149,7 @@ public class DenseGrassClient implements ClientModInitializer {
         lp.vy = 0.012f + client.world.random.nextFloat() * 0.015f;
         lp.rot = client.world.random.nextFloat() * 6.28f;
         lp.rotSpeed = (client.world.random.nextFloat() - 0.5f) * 0.18f;
-        lp.scale = 0.09f + client.world.random.nextFloat() * 0.05f;
+        lp.scale = 0.085f + client.world.random.nextFloat() * 0.045f;
         lp.r = MathHelper.lerp(snowFrost * 0.85f, surf.r, 0.96f);
         lp.g = MathHelper.lerp(snowFrost * 0.85f, surf.g, 0.98f);
         lp.b = MathHelper.lerp(snowFrost * 0.85f, surf.b, 1.00f);
@@ -237,12 +261,6 @@ public class DenseGrassClient implements ClientModInitializer {
         lastNanoTime = nowNano;
 
         float t = (float) fluidTime;
-        float windAngle = 0.62f + MathHelper.sin(t * 0.12f) * 0.28f;
-        float dirX = MathHelper.cos(windAngle);
-        float dirZ = MathHelper.sin(windAngle);
-        float perpX = -dirZ;
-        float perpZ = dirX;
-
         Vec3d cam = context.camera().getPos();
         Matrix4f matrix = context.matrixStack().peek().getPositionMatrix();
         float maxDist = cfg.renderChunks * 16.0f;
@@ -260,15 +278,25 @@ public class DenseGrassClient implements ClientModInitializer {
 
         BufferBuilder buffer = null;
 
-        float baseH = cfg.bladeHeight / 85.0f;
-        float baseW = cfg.bladeWidth / 1050.0f;
+        float typeH = 1.0f, typeW = 1.0f, typeLean = 1.0f, typeTop = 0.65f, typeBelly = 0.75f, typeFlex = 1.0f;
+        if (cfg.grassType == DenseGrassConfig.GrassType.SILK_THREADS) {
+            typeH = 1.40f; typeW = 0.55f; typeLean = 1.35f; typeTop = 0.05f; typeBelly = 0.35f; typeFlex = 1.35f;
+        } else if (cfg.grassType == DenseGrassConfig.GrassType.WILD_MEADOW) {
+            typeH = 1.30f; typeW = 1.15f; typeLean = 2.15f; typeTop = 0.15f; typeBelly = 0.65f; typeFlex = 1.10f;
+        } else if (cfg.grassType == DenseGrassConfig.GrassType.VELVET_CARPET) {
+            typeH = 0.65f; typeW = 1.25f; typeLean = 0.70f; typeTop = 0.45f; typeBelly = 0.85f; typeFlex = 0.75f;
+        } else if (cfg.grassType == DenseGrassConfig.GrassType.FINE_NEEDLES) {
+            typeH = 1.05f; typeW = 0.48f; typeLean = 0.90f; typeTop = 0.02f; typeBelly = 0.25f; typeFlex = 1.15f;
+        }
+
+        float baseH = (cfg.bladeHeight / 85.0f) * typeH;
+        float baseW = (cfg.bladeWidth / 1050.0f) * typeW;
         float hVar = (cfg.heightVariation / 1000.0f) * 1.35f;
         float cScale = cfg.clumpScale / 1000.0f;
         float cStr = (cfg.clumpStrength / 1000.0f) * 1.35f;
-        float leanStr = cfg.randomLean / 1000.0f;
-        float windStr = (cfg.windStrength / 750.0f) * rainMult;
-        float freq = 0.18f + (1.0f - (cfg.waveFluidity / 1000.0f)) * 0.22f;
-        float turbStr = cfg.gustTurbulence / 1000.0f;
+        float leanStr = (cfg.randomLean / 1000.0f) * typeLean;
+        float windStr = (cfg.windStrength / 700.0f) * rainMult;
+        float swirlStr = 0.35f + (cfg.pocketTurbulence / 1000.0f) * 1.45f;
 
         for (int i = 0; i != totalBlocks; i++) {
             SurfaceData surf = CACHED_SURFACE.get(i);
@@ -329,20 +357,18 @@ public class DenseGrassClient implements ClientModInitializer {
                 float leanX = MathHelper.cos(angle) * leanMag;
                 float leanZ = MathHelper.sin(angle) * leanMag;
 
-                float projMain = wx * dirX + wz * dirZ;
-                float projCross = wx * perpX + wz * perpZ;
+                float w1 = MathHelper.sin(wx * 0.24f + wz * 0.16f - t * 2.1f);
+                float w2 = MathHelper.cos(wz * 0.26f - wx * 0.18f - t * 1.65f);
+                float swirlAngle = (wx * 0.20f - wz * 0.22f) + clumpVal * 4.5f + t * 1.45f;
 
-                float swellTip = MathHelper.sin(projMain * freq - (t - 0.28f) * 2.4f) * 0.5f + 0.5f;
-                float ripple = MathHelper.sin((projMain * 0.75f + projCross * 0.65f) * (freq * 1.45f) - t * 1.85f) * 0.5f + 0.5f;
-                float flutter = MathHelper.sin(projMain * (freq * 2.8f) - t * 3.8f + bladeHash * 3.14f) * 0.22f * turbStr;
+                float waveEnergy = (w1 * 0.55f + w2 * 0.45f) * 0.5f + 0.5f;
+                float flowX = MathHelper.cos(swirlAngle) * (0.45f + swirlStr * 0.35f) + w1 * 0.55f;
+                float flowZ = MathHelper.sin(swirlAngle) * (0.45f + swirlStr * 0.35f) + w2 * 0.55f;
 
-                float waveEnergy = swellTip * 0.62f + ripple * 0.30f + flutter;
-                float pushTip = (0.18f + waveEnergy) * windStr * height;
-                float sideSway = (MathHelper.cos(projCross * (freq * 1.2f) - (t - 0.20f) * 1.7f) * 0.26f * (0.4f + turbStr)) * windStr * height;
-
-                float bendX = leanX + dirX * pushTip + perpX * sideSway;
-                float bendZ = leanZ + dirZ * pushTip + perpZ * sideSway;
-                float bendSunWave = MathHelper.clamp((waveEnergy - 0.32f) * 2.1f, 0.0f, 1.45f);
+                float bendX = leanX + flowX * windStr * height * 0.85f;
+                float bendZ = leanZ + flowZ * windStr * height * 0.85f;
+                float pocketDir = swirlAngle;
+                float pocketSunlit = MathHelper.clamp((waveEnergy - 0.35f) * 2.2f, 0.0f, 1.5f);
 
                 if (cfg.physicalEnabled) {
                     float pushMult = (cfg.entityPush / 1000.0f) * 1.35f;
@@ -358,7 +384,7 @@ public class DenseGrassClient implements ClientModInitializer {
                                 float push = (1.0f - (eDist / 0.95f)) * height * pushMult;
                                 bendX += (ex / eDist) * push;
                                 bendZ += (ez / eDist) * push;
-                                bendSunWave = Math.min(1.5f, bendSunWave + push * 0.9f);
+                                pocketSunlit = Math.min(1.5f, pocketSunlit + push * 0.9f);
                                 height *= Math.max(0.20f, 1.0f - push * 0.50f);
                             }
                         }
@@ -379,7 +405,7 @@ public class DenseGrassClient implements ClientModInitializer {
                             float trPush = remain * radial * height * pushMult * 0.95f;
                             bendX += node.dirX * trPush;
                             bendZ += node.dirZ * trPush;
-                            bendSunWave = Math.min(1.5f, bendSunWave + trPush * 0.9f);
+                            pocketSunlit = Math.min(1.5f, pocketSunlit + trPush * 0.9f);
                             height *= Math.max(0.18f, 1.0f - trPush * 0.55f);
                         }
                     }
@@ -401,9 +427,6 @@ public class DenseGrassClient implements ClientModInitializer {
                 float halfW = baseW * 0.52f * (isFarLOD ? 1.35f : 1.0f);
                 float sideX = -MathHelper.sin(angle) * halfW;
                 float sideZ = MathHelper.cos(angle) * halfW;
-
-                float bellyScale = 0.35f + (cfg.midBelly / 1000.0f) * 0.65f;
-                float topRatio = (cfg.tipWidth / 1000.0f) * 0.95f;
 
                 float shadeVar = 0.87f + (bladeHash * 0.26f);
                 float rootDark = 0.68f - (cfg.rootShadow / 1000.0f) * 0.26f;
@@ -450,7 +473,7 @@ public class DenseGrassClient implements ClientModInitializer {
 
                 float sunSlider = (cfg.sunlitTip - 500.0f) / 500.0f;
                 if (sunSlider > 0.0f) {
-                    float sunGlow = sunSlider * bendSunWave * 0.65f;
+                    float sunGlow = sunSlider * pocketSunlit * 0.72f;
                     rTop = MathHelper.clamp(rTop + sunGlow * 0.62f, 0.0f, 1.0f);
                     gTop = MathHelper.clamp(gTop + sunGlow * 0.66f, 0.0f, 1.0f);
                     bTop = MathHelper.clamp(bTop + sunGlow * 0.22f, 0.0f, 1.0f);
@@ -467,11 +490,11 @@ public class DenseGrassClient implements ClientModInitializer {
                     bTop = MathHelper.lerp(snowFrost, bTop, 1.00f);
                 }
 
-                float flex = cfg.silkFlexibility / 1000.0f;
+                float flex = MathHelper.clamp((cfg.silkFlexibility / 1000.0f) * typeFlex, 0.0f, 1.0f);
                 int segments = isFarLOD ? 1 : (1 + (int) (flex * 6.0f));
                 float totalBendSq = bendX * bendX + bendZ * bendZ;
                 float rainDroop = isRaining ? 1.25f : 1.0f;
-                float maxDroop = Math.min(height * 0.40f, totalBendSq * (0.25f + flex * 0.35f) * rainDroop);
+                float maxDroop = Math.min(height * 0.42f, totalBendSq * (0.28f + flex * 0.38f) * rainDroop);
                 float curvePower = 1.15f + flex * 1.35f;
                 float gradPower = 2.2f - (cfg.bladeGradientCurve / 1000.0f) * 1.85f;
 
@@ -482,13 +505,13 @@ public class DenseGrassClient implements ClientModInitializer {
                 for (int s = 1; s != segments + 1; s++) {
                     float frac = (float) s / (float) segments;
                     float bendCurve = (float) Math.pow(frac, curvePower);
-                    float whipLag = MathHelper.sin(frac * 3.14159f) * flex * 0.16f * height;
+                    float whipLag = MathHelper.sin(frac * 3.14159f) * flex * 0.18f * height;
 
-                    float curX = rx + bendX * bendCurve + perpX * whipLag * MathHelper.sin(t * 2.6f + projMain * freq);
-                    float curZ = rz + bendZ * bendCurve + perpZ * whipLag * MathHelper.cos(t * 2.6f + projMain * freq);
+                    float curX = rx + bendX * bendCurve - MathHelper.sin(pocketDir) * whipLag;
+                    float curZ = rz + bendZ * bendCurve + MathHelper.cos(pocketDir) * whipLag;
                     float curY = ry + (height * frac) - (maxDroop * bendCurve * frac);
 
-                    float wProfile = (1.0f - frac) * 1.0f + MathHelper.sin(frac * 3.14159f) * (bellyScale - 0.5f) * 0.45f + frac * topRatio;
+                    float wProfile = (1.0f - frac) * 1.0f + MathHelper.sin(frac * 3.14159f) * (typeBelly - 0.5f) * 0.45f + frac * typeTop;
                     wProfile = Math.max(0.02f, wProfile);
                     float curSX = sideX * wProfile;
                     float curSZ = sideZ * wProfile;
@@ -519,16 +542,18 @@ public class DenseGrassClient implements ClientModInitializer {
         }
 
         if (!LEAF_PARTICLES.isEmpty()) {
+            ensureLeafTexture(client);
             renderLeafParticles(matrix, cam, context);
         }
     }
 
     private void renderLeafParticles(Matrix4f matrix, Vec3d cam, WorldRenderContext context) {
+        if (LEAF_TEX_ID == null) return;
         RenderSystem.enableDepthTest();
         RenderSystem.disableCull();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        RenderSystem.setShaderTexture(0, LEAF_TEX);
+        RenderSystem.setShaderTexture(0, LEAF_TEX_ID);
         RenderSystem.setShader(GameRenderer::getPositionTexColorProgram);
 
         BufferBuilder pBuf = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
