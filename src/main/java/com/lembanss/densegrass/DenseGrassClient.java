@@ -298,7 +298,7 @@ public class DenseGrassClient implements ClientModInitializer {
             float distSq = dx * dx + dz * dz;
             if (distSq > maxDistSq) continue;
 
-            if (distSq > 16.0f && (dx * lookDir.x + dz * lookDir.z) < -3.5f) continue;
+            if (distSq > 16.0f && -3.5f > (dx * lookDir.x + dz * lookDir.z)) continue;
 
             float dist = MathHelper.sqrt(distSq);
             float horizonFactor = 1.0f;
@@ -329,7 +329,7 @@ public class DenseGrassClient implements ClientModInitializer {
             float sunWavePocket = MathHelper.clamp((gustWave * 0.65f + (rippleWave * 0.5f + 0.5f) * 0.55f - 0.35f) * 2.0f, 0.0f, 1.4f);
 
             boolean blockNearEntity = false;
-            if (cfg.physicalEnabled && dist < 16.0f) {
+            if (cfg.physicalEnabled && 16.0f > dist) {
                 for (int e = 0; e != nearbyEntities.size(); e++) {
                     Entity ent = nearbyEntities.get(e);
                     float ex = bx - (float) ent.getX();
@@ -372,7 +372,16 @@ public class DenseGrassClient implements ClientModInitializer {
                 float danceAmp = tipSwayStr * (0.45f + localSurge) * windStr * height;
                 float tipX = bendX + MathHelper.cos(danceAngle) * danceAmp;
                 float tipZ = bendZ + MathHelper.sin(danceAngle) * danceAmp;
-                if (cfg.physicalEnabled && dist  ey && 0.90f > eDistSq && eDistSq > 0.0001f) {
+                if (cfg.physicalEnabled && 16.0f > dist) {
+                    float pushMult = (cfg.entityPush / 1000.0f) * 1.35f;
+                    if (blockNearEntity) {
+                        for (int e = 0; e != nearbyEntities.size(); e++) {
+                            Entity ent = nearbyEntities.get(e);
+                            float ex = wx - (float) ent.getX();
+                            float ez = wz - (float) ent.getZ();
+                            float ey = Math.abs(wy - (float) ent.getY());
+                            float eDistSq = ex * ex + ez * ez;
+                            if (1.2f > ey && 0.90f > eDistSq && eDistSq > 0.0001f) {
                                 float eDist = MathHelper.sqrt(eDistSq);
                                 float push = (1.0f - (eDist / 0.95f)) * height * pushMult;
                                 float px = (ex / eDist) * push;
