@@ -47,10 +47,10 @@ public class DenseGrassConfig {
     public int curveArch = 550;
 
     public int tipColorTone = 500;
-    public int sunlitTip = 620;
+    public int sunlitTip = 680;
     public int greenSaturation = 550;
-    public int rootShadow = 180;
-    public int goldenTip = 350;
+    public int rootShadow = 0;
+    public int goldenTip = 380;
 
     public static DenseGrassConfig get() {
         if (INSTANCE == null) {
@@ -81,10 +81,10 @@ public class DenseGrassConfig {
         this.tipSharpness = 300;
         this.curveArch = 550;
         this.tipColorTone = 500;
-        this.sunlitTip = 620;
+        this.sunlitTip = 680;
         this.greenSaturation = 550;
-        this.rootShadow = 180;
-        this.goldenTip = 350;
+        this.rootShadow = 0;
+        this.goldenTip = 380;
     }
 
     public static DenseGrassConfig load() {
