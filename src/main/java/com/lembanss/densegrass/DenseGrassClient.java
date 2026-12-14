@@ -4,7 +4,6 @@ import com.lembanss.densegrass.config.DenseGrassConfig;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.block.BlockState;
@@ -26,7 +25,6 @@ import java.util.List;
 
 public class DenseGrassClient implements ClientModInitializer {
 
-    private static ShaderProgram RIBBON_SHADER = null;
     private static VertexBuffer GRASS_VBO = null;
     private static boolean vboHasData = false;
     private static Vec3d vboAnchor = Vec3d.ZERO;
@@ -48,14 +46,6 @@ public class DenseGrassClient implements ClientModInitializer {
     private static float snowFrost = 0.0f;
     @Override
     public void onInitializeClient() {
-        CoreShaderRegistrationCallback.EVENT.register(context -> {
-            context.register(
-                Identifier.of("densegrass", "densegrass_ribbon"),
-                VertexFormats.POSITION_COLOR_TEXTURE_LIGHT_NORMAL,
-                program -> RIBBON_SHADER = program
-            );
-        });
-
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.world == null || client.player == null) return;
             DenseGrassConfig cfg = DenseGrassConfig.get();
@@ -71,7 +61,7 @@ public class DenseGrassClient implements ClientModInitializer {
             int moveDist = Math.abs(px - lastBuildX) + Math.abs(pz - lastBuildZ);
 
             rebuildTimer++;
-            if (!vboHasData || cfgHash != lastConfigHash || moveDist >= 8 || rebuildTimer >= 40) {
+            if (!vboHasData || cfgHash != lastConfigHash || moveDist >= 8 || rebuildTimer >= 35) {
                 rebuildTimer = 0;
                 lastBuildX = px;
                 lastBuildZ = pz;
@@ -134,7 +124,7 @@ public class DenseGrassClient implements ClientModInitializer {
 
         BufferBuilder buffer = Tessellator.getInstance().begin(
             VertexFormat.DrawMode.TRIANGLES,
-            VertexFormats.POSITION_COLOR_TEXTURE_LIGHT_NORMAL
+            VertexFormats.POSITION_COLOR
         );
         int vertexCount = 0;
         BlockPos.Mutable mPos = new BlockPos.Mutable();
@@ -197,7 +187,7 @@ public class DenseGrassClient implements ClientModInitializer {
                                 float sX = -sinA * halfW;
                                 float sZ = cosA * halfW;
 
-                                float lean = (isWild ? 0.20f : 0.09f) * h;
+                                float lean = (isWild ? 0.22f : 0.11f) * h;
                                 float lX = cosA * lean;
                                 float lZ = sinA * lean;
 
@@ -246,7 +236,6 @@ public class DenseGrassClient implements ClientModInitializer {
 
                                 float prevX = rx, prevY = ry, prevZ = rz;
                                 float prevSX = sX, prevSZ = sZ;
-                                float prevFrac = 0.0f;
 
                                 int segs = 4;
                                 for (int s = 1; s != segs + 1; s++) {
@@ -270,13 +259,17 @@ public class DenseGrassClient implements ClientModInitializer {
                                         cB = MathHelper.clamp(MathHelper.lerp(mix, b0, bTop) * m, 0.0f, 1.0f);
                                     }
 
-                                    addQuad(buffer, prevX, prevY, prevZ, prevSX, prevSZ, prevFrac,
-                                            curX, curY, curZ, curSX, curSZ, frac, bHash, cR, cG, cB);
+                                    buffer.vertex(prevX - prevSX, prevY, prevZ - prevSZ).color(cR, cG, cB, 1.0f);
+                                    buffer.vertex(prevX + prevSX, prevY, prevZ + prevSZ).color(cR, cG, cB, 1.0f);
+                                    buffer.vertex(curX + curSX, curY, curZ + curSZ).color(cR, cG, cB, 1.0f);
+
+                                    buffer.vertex(prevX - prevSX, prevY, prevZ - prevSZ).color(cR, cG, cB, 1.0f);
+                                    buffer.vertex(curX + curSX, curY, curZ + curSZ).color(cR, cG, cB, 1.0f);
+                                    buffer.vertex(curX - curSX, curY, curZ - curSZ).color(cR, cG, cB, 1.0f);
                                     vertexCount += 6;
 
                                     prevX = curX; prevY = curY; prevZ = curZ;
                                     prevSX = curSX; prevSZ = curSZ;
-                                    prevFrac = frac;
                                 }
                             }
                         }
@@ -300,19 +293,6 @@ public class DenseGrassClient implements ClientModInitializer {
             vboHasData = false;
         }
     }
-    private static void addQuad(BufferBuilder buf,
-                                float x1, float y1, float z1, float sx1, float sz1, float f1,
-                                float x2, float y2, float z2, float sx2, float sz2, float f2,
-                                float seed, float r, float g, float b) {
-        buf.vertex(x1 - sx1, y1, z1 - sz1).color(r, g, b, 1.0f).texture(seed, f1).light(LightmapTextureManager.MAX_LIGHT_COORDINATE).normal(0.0f, 1.0f, 0.0f);
-        buf.vertex(x1 + sx1, y1, z1 + sz1).color(r, g, b, 1.0f).texture(seed, f1).light(LightmapTextureManager.MAX_LIGHT_COORDINATE).normal(0.0f, 1.0f, 0.0f);
-        buf.vertex(x2 + sx2, y2, z2 + sz2).color(r, g, b, 1.0f).texture(seed, f2).light(LightmapTextureManager.MAX_LIGHT_COORDINATE).normal(0.0f, 1.0f, 0.0f);
-
-        buf.vertex(x1 - sx1, y1, z1 - sz1).color(r, g, b, 1.0f).texture(seed, f1).light(LightmapTextureManager.MAX_LIGHT_COORDINATE).normal(0.0f, 1.0f, 0.0f);
-        buf.vertex(x2 + sx2, y2, z2 + sz2).color(r, g, b, 1.0f).texture(seed, f2).light(LightmapTextureManager.MAX_LIGHT_COORDINATE).normal(0.0f, 1.0f, 0.0f);
-        buf.vertex(x2 - sx2, y2, z2 - sz2).color(r, g, b, 1.0f).texture(seed, f2).light(LightmapTextureManager.MAX_LIGHT_COORDINATE).normal(0.0f, 1.0f, 0.0f);
-    }
-
     private static void ensureLeafTexture(MinecraftClient client) {
         if (LEAF_TEX_ID != null) return;
         NativeImage img = new NativeImage(16, 16, true);
@@ -388,7 +368,7 @@ public class DenseGrassClient implements ClientModInitializer {
     private void renderDenseGrass(WorldRenderContext context) {
         MinecraftClient client = MinecraftClient.getInstance();
         DenseGrassConfig cfg = DenseGrassConfig.get();
-        if (!cfg.enabled || !vboHasData || GRASS_VBO == null || RIBBON_SHADER == null || client.world == null || client.player == null) return;
+        if (!cfg.enabled || !vboHasData || GRASS_VBO == null || client.world == null || client.player == null) return;
 
         boolean isRaining = cfg.weatherEffects && client.world.isRaining();
         float rainMult = isRaining ? 1.45f : 1.0f;
@@ -403,37 +383,28 @@ public class DenseGrassClient implements ClientModInitializer {
         float t = (float) fluidTime;
         Vec3d cam = context.camera().getPos();
         Matrix4f modelView = new Matrix4f(context.matrixStack().peek().getPositionMatrix());
+
+        float windStr = (cfg.windStrength / 1000.0f) * 0.12f * rainMult;
+        float swayX = MathHelper.sin(t * 1.45f) * windStr;
+        float swayZ = MathHelper.cos(t * 1.15f) * windStr;
+
         modelView.translate(
-            (float) (vboAnchor.x - cam.x),
+            (float) (vboAnchor.x - cam.x) + swayX,
             (float) (vboAnchor.y - cam.y),
-            (float) (vboAnchor.z - cam.z)
+            (float) (vboAnchor.z - cam.z) + swayZ
         );
-
-        float windAngle = 0.55f + MathHelper.sin(t * 0.11f) * 0.34f + MathHelper.cos(t * 0.043f) * 0.26f;
-        float windStr = (cfg.windStrength / 600.0f) * rainMult;
-        float tipSway = (cfg.tipSway / 1000.0f) * 0.26f;
-        float pushForce = cfg.physicalEnabled ? (cfg.entityPush / 1000.0f) * 0.95f : 0.0f;
-
-        if (RIBBON_SHADER.getUniform("uTime") != null) RIBBON_SHADER.getUniform("uTime").set(t);
-        if (RIBBON_SHADER.getUniform("uWindStrength") != null) RIBBON_SHADER.getUniform("uWindStrength").set(windStr);
-        if (RIBBON_SHADER.getUniform("uWindAngle") != null) RIBBON_SHADER.getUniform("uWindAngle").set(windAngle);
-        if (RIBBON_SHADER.getUniform("uTipSway") != null) RIBBON_SHADER.getUniform("uTipSway").set(tipSway);
-        if (RIBBON_SHADER.getUniform("uPlayerPos") != null) {
-            RIBBON_SHADER.getUniform("uPlayerPos").set(
-                (float) (client.player.getX() - vboAnchor.x),
-                (float) (client.player.getY() - vboAnchor.y),
-                (float) (client.player.getZ() - vboAnchor.z)
-            );
-        }
-        if (RIBBON_SHADER.getUniform("uPushForce") != null) RIBBON_SHADER.getUniform("uPushForce").set(pushForce);
 
         RenderSystem.enableDepthTest();
         RenderSystem.disableCull();
         RenderSystem.disableBlend();
+        RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
 
-        GRASS_VBO.bind();
-        GRASS_VBO.draw(modelView, RenderSystem.getProjectionMatrix(), RIBBON_SHADER);
-        VertexBuffer.unbind();
+        ShaderProgram prog = GameRenderer.getPositionColorProgram();
+        if (prog != null) {
+            GRASS_VBO.bind();
+            GRASS_VBO.draw(modelView, RenderSystem.getProjectionMatrix(), prog);
+            VertexBuffer.unbind();
+        }
 
         RenderSystem.enableCull();
 
