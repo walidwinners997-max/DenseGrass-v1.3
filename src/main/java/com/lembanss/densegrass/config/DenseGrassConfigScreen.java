@@ -97,11 +97,9 @@ public class DenseGrassConfigScreen extends Screen {
         } else if (activeTab == 3) {
             DenseGrassConfig.GrassType[] types = DenseGrassConfig.GrassType.values();
             String[] labels = {
-                "1. Classic Ribbon (Wide Flat Top)",
-                "2. Silk Threads (Ultra Flexible)",
-                "3. Wild Meadow (Tangled & Tall)",
-                "4. Velvet Carpet (Dense & Plush)",
-                "5. Fine Needles (Sharp & Sleek)"
+                "1. Banded Ribbon (4-Tone Stepped Silk)",
+                "2. Silk Spire (Sharp Tapered Needle)",
+                "3. Wild Meadow (Tall & Tangled Silk)"
             };
             for (int i = 0; i != types.length; i++) {
                 final DenseGrassConfig.GrassType gt = types[i];
@@ -109,8 +107,8 @@ public class DenseGrassConfigScreen extends Screen {
                 this.addDrawableChild(ButtonWidget.builder(Text.literal(prefix + labels[i]), b -> {
                     cfg.grassType = gt;
                     switchTab(3);
-                }).dimensions(col1, y, 310, 18).build());
-                y += 20;
+                }).dimensions(col1, y, 310, 20).build());
+                y += 24;
             }
         } else if (activeTab == 4) {
             this.addDrawableChild(new IntSlider(col1, y, 310, 18, "Tip Color (0:Black-250:DarkGreen-500:Green-1000:White)", 0, 1000, cfg.tipColorTone, v -> cfg.tipColorTone = v));
