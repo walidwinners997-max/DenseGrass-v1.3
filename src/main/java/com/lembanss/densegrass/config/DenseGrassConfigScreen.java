@@ -29,19 +29,19 @@ public class DenseGrassConfigScreen extends Screen {
     protected void init() {
         int tabW = 62;
         int startX = this.width / 2 - 160;
-        String[] names = {"1.Custom", "2.Move", "3.Physics", "4.Style", "5.Color"};
+        String[] names = {"1.Custom", "2.Move", "3.Physics", "4.Shape", "5.Color"};
 
         for (int t = 0; t != 5; t++) {
             final int idx = t;
             String label = (activeTab == idx) ? "§a[" + names[t] + "]" : names[t];
             this.addDrawableChild(ButtonWidget.builder(Text.literal(label), b -> switchTab(idx))
-                .dimensions(startX + t * (tabW + 2), 22, tabW, 18).build());
+                .dimensions(startX + t * (tabW + 2), 20, tabW, 18).build());
         }
 
         int col1 = this.width / 2 - 155;
         int col2 = this.width / 2 + 5;
-        int y = 46;
-        int step = 22;
+        int y = 42;
+        int step = 21;
 
         if (activeTab == 0) {
             this.addDrawableChild(ButtonWidget.builder(
@@ -73,6 +73,15 @@ public class DenseGrassConfigScreen extends Screen {
 
             this.addDrawableChild(new IntSlider(col1, y, 150, 18, "Wave Fluidity", 0, 1000, cfg.waveFluidity, v -> cfg.waveFluidity = v));
             this.addDrawableChild(new IntSlider(col2, y, 150, 18, "Gust Turbulence", 0, 1000, cfg.gustTurbulence, v -> cfg.gustTurbulence = v));
+            y += step;
+
+            this.addDrawableChild(ButtonWidget.builder(
+                Text.literal("Wind Particles: " + (cfg.windParticles ? "§aON" : "§cOFF")),
+                b -> {
+                    cfg.windParticles = !cfg.windParticles;
+                    b.setMessage(Text.literal("Wind Particles: " + (cfg.windParticles ? "§aON" : "§cOFF")));
+                }).dimensions(col1, y, 150, 18).build());
+            this.addDrawableChild(new IntSlider(col2, y, 150, 18, "Particle Rate", 0, 1000, cfg.particleRate, v -> cfg.particleRate = v));
         } else if (activeTab == 2) {
             this.addDrawableChild(ButtonWidget.builder(
                 Text.literal("Physics: " + (cfg.physicalEnabled ? "§aON" : "§cOFF")),
@@ -86,30 +95,51 @@ public class DenseGrassConfigScreen extends Screen {
             this.addDrawableChild(new FloatSlider(col1, y, 150, 18, "Bend Time (s)", 0.5f, 10.0f, cfg.bendDurationSec, v -> cfg.bendDurationSec = v));
             this.addDrawableChild(new IntSlider(col2, y, 150, 18, "Rise Smoothness", 0, 1000, cfg.recoverySmoothness, v -> cfg.recoverySmoothness = v));
         } else if (activeTab == 3) {
-            this.addDrawableChild(ButtonWidget.builder(
-                Text.literal("Grass Style: §e" + cfg.grassStyle.name()),
-                b -> {
-                    DenseGrassConfig.GrassStyle[] arr = DenseGrassConfig.GrassStyle.values();
-                    cfg.grassStyle = arr[(cfg.grassStyle.ordinal() + 1) % arr.length];
-                    b.setMessage(Text.literal("Grass Style: §e" + cfg.grassStyle.name()));
-                }).dimensions(col1, y, 310, 20).build());
-            y += step + 2;
-
-            this.addDrawableChild(new IntSlider(col1, y, 150, 18, "Tip Sharpness", 0, 1000, cfg.tipSharpness, v -> cfg.tipSharpness = v));
-            this.addDrawableChild(new IntSlider(col2, y, 150, 18, "Curve Arch", 0, 1000, cfg.curveArch, v -> cfg.curveArch = v));
-        } else if (activeTab == 4) {
-            this.addDrawableChild(new IntSlider(col1, y, 310, 18, "Tip Shade (0:Black - 500:Green - 1000:White)", 0, 1000, cfg.tipColorTone, v -> cfg.tipColorTone = v));
+            this.addDrawableChild(new IntSlider(col1, y, 150, 18, "Tip Width", 0, 1000, cfg.tipWidth, v -> cfg.tipWidth = v));
+            this.addDrawableChild(new IntSlider(col2, y, 150, 18, "Mid Belly", 0, 1000, cfg.midBelly, v -> cfg.midBelly = v));
             y += step;
 
-            this.addDrawableChild(new IntSlider(col1, y, 310, 18, "Sunlit Bend Glow (0:Shade - 500:Normal - 1000:Sun)", 0, 1000, cfg.sunlitTip, v -> cfg.sunlitTip = v));
+            this.addDrawableChild(new IntSlider(col1, y, 150, 18, "Curve Arch", 0, 1000, cfg.curveArch, v -> cfg.curveArch = v));
+            this.addDrawableChild(new IntSlider(col2, y, 150, 18, "Silk Flexibility", 0, 1000, cfg.silkFlexibility, v -> cfg.silkFlexibility = v));
+        } else if (activeTab == 4) {
+            this.addDrawableChild(new IntSlider(col1, y, 310, 18, "Tip Color (0:Black-250:DarkGreen-500:Green-1000:White)", 0, 1000, cfg.tipColorTone, v -> cfg.tipColorTone = v));
+            y += step;
+
+            this.addDrawableChild(new IntSlider(col1, y, 150, 18, "Sunlit Wave Glow", 0, 1000, cfg.sunlitTip, v -> cfg.sunlitTip = v));
+            this.addDrawableChild(new IntSlider(col2, y, 150, 18, "Gradient Curve", 0, 1000, cfg.bladeGradientCurve, v -> cfg.bladeGradientCurve = v));
             y += step;
 
             this.addDrawableChild(new IntSlider(col1, y, 150, 18, "Green Richness", 0, 1000, cfg.greenSaturation, v -> cfg.greenSaturation = v));
             this.addDrawableChild(new IntSlider(col2, y, 150, 18, "Root Shadow", 0, 1000, cfg.rootShadow, v -> cfg.rootShadow = v));
             y += step;
 
-            this.addDrawableChild(new IntSlider(col1, y, 310, 18, "Golden Sun Tip", 0, 1000, cfg.goldenTip, v -> cfg.goldenTip = v));
+            this.addDrawableChild(new IntSlider(col1, y, 150, 18, "Golden Sun Tip", 0, 1000, cfg.goldenTip, v -> cfg.goldenTip = v));
+            this.addDrawableChild(ButtonWidget.builder(
+                Text.literal("Snow & Weather: " + (cfg.weatherEffects ? "§aON" : "§cOFF")),
+                b -> {
+                    cfg.weatherEffects = !cfg.weatherEffects;
+                    b.setMessage(Text.literal("Snow & Weather: " + (cfg.weatherEffects ? "§aON" : "§cOFF")));
+                }).dimensions(col2, y, 150, 18).build());
         }
+
+        int preY = this.height - 44;
+        this.addDrawableChild(ButtonWidget.builder(Text.literal("§bUltra FPS"), b -> {
+            cfg.applyPreset(0);
+            cfg.save();
+            switchTab(activeTab);
+        }).dimensions(col1, preY, 100, 16).build());
+
+        this.addDrawableChild(ButtonWidget.builder(Text.literal("§aBalanced"), b -> {
+            cfg.applyPreset(1);
+            cfg.save();
+            switchTab(activeTab);
+        }).dimensions(col1 + 105, preY, 100, 16).build());
+
+        this.addDrawableChild(ButtonWidget.builder(Text.literal("§dCinematic"), b -> {
+            cfg.applyPreset(2);
+            cfg.save();
+            switchTab(activeTab);
+        }).dimensions(col1 + 210, preY, 100, 16).build());
 
         int btnY = this.height - 24;
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Reset Defaults"), b -> {
@@ -129,7 +159,7 @@ public class DenseGrassConfigScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 8, 0x55FF55);
+        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 7, 0x55FF55);
     }
 
     @Override
