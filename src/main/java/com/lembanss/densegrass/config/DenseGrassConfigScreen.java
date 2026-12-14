@@ -29,7 +29,7 @@ public class DenseGrassConfigScreen extends Screen {
     protected void init() {
         int tabW = 62;
         int startX = this.width / 2 - 160;
-        String[] names = {"1.Custom", "2.Move", "3.Physics", "4.Shape", "5.Color"};
+        String[] names = {"1.Custom", "2.Move", "3.Physics", "4.Types", "5.Color"};
 
         for (int t = 0; t != 5; t++) {
             final int idx = t;
@@ -71,8 +71,8 @@ public class DenseGrassConfigScreen extends Screen {
             this.addDrawableChild(new IntSlider(col2, y, 150, 18, "Wind Strength", 0, 1000, cfg.windStrength, v -> cfg.windStrength = v));
             y += step;
 
-            this.addDrawableChild(new IntSlider(col1, y, 150, 18, "Wave Fluidity", 0, 1000, cfg.waveFluidity, v -> cfg.waveFluidity = v));
-            this.addDrawableChild(new IntSlider(col2, y, 150, 18, "Gust Turbulence", 0, 1000, cfg.gustTurbulence, v -> cfg.gustTurbulence = v));
+            this.addDrawableChild(new IntSlider(col1, y, 150, 18, "Pocket Swirl", 0, 1000, cfg.pocketTurbulence, v -> cfg.pocketTurbulence = v));
+            this.addDrawableChild(new IntSlider(col2, y, 150, 18, "Silk Flexibility", 0, 1000, cfg.silkFlexibility, v -> cfg.silkFlexibility = v));
             y += step;
 
             this.addDrawableChild(ButtonWidget.builder(
@@ -95,17 +95,28 @@ public class DenseGrassConfigScreen extends Screen {
             this.addDrawableChild(new FloatSlider(col1, y, 150, 18, "Bend Time (s)", 0.5f, 10.0f, cfg.bendDurationSec, v -> cfg.bendDurationSec = v));
             this.addDrawableChild(new IntSlider(col2, y, 150, 18, "Rise Smoothness", 0, 1000, cfg.recoverySmoothness, v -> cfg.recoverySmoothness = v));
         } else if (activeTab == 3) {
-            this.addDrawableChild(new IntSlider(col1, y, 150, 18, "Tip Width", 0, 1000, cfg.tipWidth, v -> cfg.tipWidth = v));
-            this.addDrawableChild(new IntSlider(col2, y, 150, 18, "Mid Belly", 0, 1000, cfg.midBelly, v -> cfg.midBelly = v));
-            y += step;
-
-            this.addDrawableChild(new IntSlider(col1, y, 150, 18, "Curve Arch", 0, 1000, cfg.curveArch, v -> cfg.curveArch = v));
-            this.addDrawableChild(new IntSlider(col2, y, 150, 18, "Silk Flexibility", 0, 1000, cfg.silkFlexibility, v -> cfg.silkFlexibility = v));
+            DenseGrassConfig.GrassType[] types = DenseGrassConfig.GrassType.values();
+            String[] labels = {
+                "1. Classic Ribbon (Wide Flat Top)",
+                "2. Silk Threads (Ultra Flexible)",
+                "3. Wild Meadow (Tangled & Tall)",
+                "4. Velvet Carpet (Dense & Plush)",
+                "5. Fine Needles (Sharp & Sleek)"
+            };
+            for (int i = 0; i != types.length; i++) {
+                final DenseGrassConfig.GrassType gt = types[i];
+                String prefix = (cfg.grassType == gt) ? "§a[SELECTED] " : "§7";
+                this.addDrawableChild(ButtonWidget.builder(Text.literal(prefix + labels[i]), b -> {
+                    cfg.grassType = gt;
+                    switchTab(3);
+                }).dimensions(col1, y, 310, 18).build());
+                y += 20;
+            }
         } else if (activeTab == 4) {
             this.addDrawableChild(new IntSlider(col1, y, 310, 18, "Tip Color (0:Black-250:DarkGreen-500:Green-1000:White)", 0, 1000, cfg.tipColorTone, v -> cfg.tipColorTone = v));
             y += step;
 
-            this.addDrawableChild(new IntSlider(col1, y, 150, 18, "Sunlit Wave Glow", 0, 1000, cfg.sunlitTip, v -> cfg.sunlitTip = v));
+            this.addDrawableChild(new IntSlider(col1, y, 150, 18, "Pocket Sunlit", 0, 1000, cfg.sunlitTip, v -> cfg.sunlitTip = v));
             this.addDrawableChild(new IntSlider(col2, y, 150, 18, "Gradient Curve", 0, 1000, cfg.bladeGradientCurve, v -> cfg.bladeGradientCurve = v));
             y += step;
 
