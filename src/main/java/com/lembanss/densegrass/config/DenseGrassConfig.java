@@ -39,16 +39,17 @@ public class DenseGrassConfig {
     public float bendDurationSec = 4.0f;
     public int recoverySmoothness = 650;
 
+    public int tipColorTone = 500;
     public int rootShadow = 780;
-    public int greenVibrance = 680;
-    public int sunHighlight = 720;
-    public int bladeShadowContrast = 650;
-    public int warmTipTint = 340;
-    public int tipBrightness = 580;
+    public int greenVibrance = 780;
+    public int sunHighlight = 650;
+    public int bladeShadowContrast = 680;
+    public int warmTipTint = 60;
 
     public boolean weatherEffects = true;
     public boolean windParticles = true;
     public int particleRate = 220;
+
     public static DenseGrassConfig get() {
         if (INSTANCE == null) {
             INSTANCE = load();
@@ -73,12 +74,12 @@ public class DenseGrassConfig {
         this.entityPush = 850;
         this.bendDurationSec = 4.0f;
         this.recoverySmoothness = 650;
+        this.tipColorTone = 500;
         this.rootShadow = 780;
-        this.greenVibrance = 680;
-        this.sunHighlight = 720;
-        this.bladeShadowContrast = 650;
-        this.warmTipTint = 340;
-        this.tipBrightness = 580;
+        this.greenVibrance = 780;
+        this.sunHighlight = 650;
+        this.bladeShadowContrast = 680;
+        this.warmTipTint = 60;
         this.weatherEffects = true;
         this.windParticles = true;
         this.particleRate = 220;
