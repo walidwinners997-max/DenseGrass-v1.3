@@ -13,7 +13,16 @@ public class DenseGrassConfig {
     private static final File CONFIG_FILE = new File(FabricLoader.getInstance().getConfigDir().toFile(), "densegrass.json");
     public static DenseGrassConfig INSTANCE = new DenseGrassConfig();
 
+    public enum GrassType {
+        CLASSIC_RIBBON,
+        SILK_THREADS,
+        WILD_MEADOW,
+        VELVET_CARPET,
+        FINE_NEEDLES
+    }
+
     public boolean enabled = true;
+    public GrassType grassType = GrassType.CLASSIC_RIBBON;
 
     public int renderChunks = 4;
     public int density = 48;
@@ -25,30 +34,25 @@ public class DenseGrassConfig {
     public int randomLean = 480;
 
     public int windSpeed = 160;
-    public int windStrength = 340;
-    public int waveFluidity = 680;
-    public int gustTurbulence = 260;
+    public int windStrength = 360;
+    public int pocketTurbulence = 650;
+    public int silkFlexibility = 850;
 
     public boolean physicalEnabled = true;
     public int entityPush = 850;
     public float bendDurationSec = 4.0f;
     public int recoverySmoothness = 620;
 
-    public int tipWidth = 220;
-    public int midBelly = 680;
-    public int curveArch = 560;
-    public int silkFlexibility = 750;
-
     public int tipColorTone = 500;
-    public int sunlitTip = 720;
+    public int sunlitTip = 750;
     public int bladeGradientCurve = 500;
     public int greenSaturation = 550;
-    public int rootShadow = 180;
+    public int rootShadow = 220;
     public int goldenTip = 380;
 
     public boolean weatherEffects = true;
     public boolean windParticles = true;
-    public int particleRate = 250;
+    public int particleRate = 280;
 
     public static DenseGrassConfig get() {
         if (INSTANCE == null) {
@@ -59,6 +63,7 @@ public class DenseGrassConfig {
 
     public void resetDefaults() {
         this.enabled = true;
+        this.grassType = GrassType.CLASSIC_RIBBON;
         this.renderChunks = 4;
         this.density = 48;
         this.bladeHeight = 58;
@@ -68,26 +73,22 @@ public class DenseGrassConfig {
         this.clumpStrength = 620;
         this.randomLean = 480;
         this.windSpeed = 160;
-        this.windStrength = 340;
-        this.waveFluidity = 680;
-        this.gustTurbulence = 260;
+        this.windStrength = 360;
+        this.pocketTurbulence = 650;
+        this.silkFlexibility = 850;
         this.physicalEnabled = true;
         this.entityPush = 850;
         this.bendDurationSec = 4.0f;
         this.recoverySmoothness = 620;
-        this.tipWidth = 220;
-        this.midBelly = 680;
-        this.curveArch = 560;
-        this.silkFlexibility = 750;
         this.tipColorTone = 500;
-        this.sunlitTip = 720;
+        this.sunlitTip = 750;
         this.bladeGradientCurve = 500;
         this.greenSaturation = 550;
-        this.rootShadow = 180;
+        this.rootShadow = 220;
         this.goldenTip = 380;
         this.weatherEffects = true;
         this.windParticles = true;
-        this.particleRate = 250;
+        this.particleRate = 280;
     }
 
     public void applyPreset(int mode) {
@@ -95,8 +96,8 @@ public class DenseGrassConfig {
         if (mode == 0) {
             this.renderChunks = 3;
             this.density = 24;
-            this.silkFlexibility = 200;
-            this.particleRate = 100;
+            this.silkFlexibility = 250;
+            this.particleRate = 120;
         } else if (mode == 2) {
             this.renderChunks = 5;
             this.density = 75;
@@ -110,6 +111,9 @@ public class DenseGrassConfig {
             try (FileReader reader = new FileReader(CONFIG_FILE)) {
                 DenseGrassConfig cfg = GSON.fromJson(reader, DenseGrassConfig.class);
                 if (cfg != null) {
+                    if (cfg.grassType == null) {
+                        cfg.grassType = GrassType.CLASSIC_RIBBON;
+                    }
                     return cfg;
                 }
             } catch (Exception e) {
