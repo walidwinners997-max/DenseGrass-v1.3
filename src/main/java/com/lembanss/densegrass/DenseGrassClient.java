@@ -59,7 +59,6 @@ public class DenseGrassClient implements ClientModInitializer {
     private static long lastNanoTime = 0L;
     private static double lastPlayerX = 0.0, lastPlayerZ = 0.0;
     private static float snowFrost = 0.0f;
-
     @Override
     public void onInitializeClient() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -138,7 +137,7 @@ public class DenseGrassClient implements ClientModInitializer {
         if (dSq > 320.0) return;
 
         float t = (float) fluidTime;
-        float wAngle = 0.62f + MathHelper.sin(t * 0.12f) * 0.28f;
+        float wAngle = 0.58f + MathHelper.sin(t * 0.113f) * 0.38f + MathHelper.cos(t * 0.047f) * 0.28f;
         LeafParticle lp = new LeafParticle();
         lp.x = surf.x + client.world.random.nextFloat();
         lp.y = surf.y + 1.25f + client.world.random.nextFloat() * 0.35f;
@@ -157,7 +156,6 @@ public class DenseGrassClient implements ClientModInitializer {
         lp.maxAge = 55 + client.world.random.nextInt(35);
         LEAF_PARTICLES.add(lp);
     }
-
     private void updateTrails(MinecraftClient client, DenseGrassConfig cfg) {
         long now = System.currentTimeMillis();
         long maxAgeMs = (long) (cfg.bendDurationSec * 1000.0f);
@@ -244,7 +242,6 @@ public class DenseGrassClient implements ClientModInitializer {
             }
         }
     }
-
     private void renderDenseGrass(WorldRenderContext context) {
         MinecraftClient client = MinecraftClient.getInstance();
         DenseGrassConfig cfg = DenseGrassConfig.get();
@@ -284,7 +281,7 @@ public class DenseGrassClient implements ClientModInitializer {
 
         float typeH = isSpire ? 1.25f : (isWild ? 1.32f : 1.08f);
         float typeW = isSpire ? 0.68f : 1.08f;
-        float typeLean = isWild ? 2.15f : 1.15f;
+        float typeLean = isWild ? 1.65f : 0.85f;
 
         float baseH = (cfg.bladeHeight / 85.0f) * typeH;
         float baseW = (cfg.bladeWidth / 1050.0f) * typeW;
@@ -292,8 +289,14 @@ public class DenseGrassClient implements ClientModInitializer {
         float cScale = cfg.clumpScale / 1000.0f;
         float cStr = (cfg.clumpStrength / 1000.0f) * 1.35f;
         float leanStr = (cfg.randomLean / 1000.0f) * typeLean;
-        float windStr = (cfg.windStrength / 700.0f) * rainMult;
-        float swirlStr = 0.35f + (cfg.pocketTurbulence / 1000.0f) * 1.45f;
+        float windStr = (cfg.windStrength / 620.0f) * rainMult;
+        float wavePatchiness = 0.25f + (cfg.pocketTurbulence / 1000.0f) * 1.15f;
+
+        float baseWindAngle = 0.58f
+            + MathHelper.sin(t * 0.113f) * 0.38f
+            + MathHelper.cos(t * 0.047f) * 0.28f;
+        float mainWindDirX = MathHelper.cos(baseWindAngle);
+        float mainWindDirZ = MathHelper.sin(baseWindAngle);
 
         for (int i = 0; i != totalBlocks; i++) {
             SurfaceData surf = CACHED_SURFACE.get(i);
@@ -350,23 +353,40 @@ public class DenseGrassClient implements ClientModInitializer {
                 if (0.04f > height) continue;
 
                 float angle = bladeHash * 6.283185f;
-                float leanMag = (0.14f + leanStr * 0.48f) * height;
+                float leanMag = (0.06f + leanStr * 0.26f) * height;
                 float leanX = MathHelper.cos(angle) * leanMag;
                 float leanZ = MathHelper.sin(angle) * leanMag;
 
-                float w1 = MathHelper.sin(wx * 0.24f + wz * 0.16f - t * 2.1f);
-                float w2 = MathHelper.cos(wz * 0.26f - wx * 0.18f - t * 1.65f);
-                float swirlAngle = (wx * 0.20f - wz * 0.22f) + clumpVal * 4.5f + t * 1.45f;
+                float gustField = valueNoise(
+                    (wx * 0.065f) - (t * 0.31f * mainWindDirX) + MathHelper.sin(t * 0.031f) * 1.4f,
+                    (wz * 0.065f) - (t * 0.31f * mainWindDirZ) + MathHelper.cos(t * 0.027f) * 1.4f
+                );
+                float subPatch = valueNoise(
+                    (wx * 0.18f) - (t * 0.52f * mainWindDirX) + 11.3f,
+                    (wz * 0.18f) - (t * 0.52f * mainWindDirZ) + 6.7f
+                );
 
-                float waveEnergy = (w1 * 0.55f + w2 * 0.45f) * 0.5f + 0.5f;
-                float flowX = MathHelper.cos(swirlAngle) * (0.45f + swirlStr * 0.35f) + w1 * 0.55f;
-                float flowZ = MathHelper.sin(swirlAngle) * (0.45f + swirlStr * 0.35f) + w2 * 0.55f;
+                float primaryWave = MathHelper.sin((wx * mainWindDirX + wz * mainWindDirZ) * 0.32f - t * 1.85f + gustField * 2.5f);
+                float crossWave = MathHelper.cos((wx * 0.21f - wz * 0.25f) - t * 1.27f + subPatch * 2.1f);
 
-                float bendX = leanX + flowX * windStr * height * 0.85f;
-                float bendZ = leanZ + flowZ * windStr * height * 0.85f;
-                float pocketDir = swirlAngle;
-                float pocketSunlit = MathHelper.clamp((waveEnergy - 0.35f) * 2.2f, 0.0f, 1.5f);
+                float localAngle = baseWindAngle + ((gustField - 0.5f) * 0.68f + (subPatch - 0.5f) * 0.34f) * wavePatchiness;
+                float dirX = MathHelper.cos(localAngle);
+                float dirZ = MathHelper.sin(localAngle);
 
+                float waveSurge = 0.34f + (gustField * 0.62f + (primaryWave * 0.5f + 0.5f) * 0.42f + (crossWave * 0.5f + 0.5f) * 0.24f) * wavePatchiness;
+                float totalWindPush = waveSurge * windStr * height * 1.15f;
+
+                float bendX = leanX + dirX * totalWindPush;
+                float bendZ = leanZ + dirZ * totalWindPush;
+
+                float tipPhase1 = t * (2.35f + bladeHash * 0.85f) + wx * 0.75f + wz * 0.63f + bladeHash * 6.283f;
+                float tipPhase2 = t * (1.73f + u * 0.65f) - wx * 0.55f + wz * 0.81f + v * 6.283f;
+                float tipDanceAngle = localAngle + MathHelper.sin(tipPhase1) * 1.35f + MathHelper.cos(tipPhase2) * 0.95f;
+                float tipDanceAmp = (0.09f + waveSurge * 0.14f) * windStr * height;
+                float tipDanceX = MathHelper.cos(tipDanceAngle) * tipDanceAmp;
+                float tipDanceZ = MathHelper.sin(tipDanceAngle) * tipDanceAmp;
+
+                float pocketSunlit = MathHelper.clamp((gustField * 0.65f + (primaryWave * 0.5f + 0.5f) * 0.55f - 0.32f) * 2.1f, 0.0f, 1.5f);
                 if (cfg.physicalEnabled) {
                     float pushMult = (cfg.entityPush / 1000.0f) * 1.35f;
                     if (blockNearEntity) {
@@ -491,8 +511,8 @@ public class DenseGrassClient implements ClientModInitializer {
                 int segments = isFarLOD ? 1 : (2 + (int) (flex * 5.0f));
                 float totalBendSq = bendX * bendX + bendZ * bendZ;
                 float rainDroop = isRaining ? 1.25f : 1.0f;
-                float maxDroop = Math.min(height * 0.42f, totalBendSq * (0.30f + flex * 0.40f) * rainDroop);
-                float curvePower = 1.20f + flex * 1.40f;
+                float maxDroop = Math.min(height * 0.46f, totalBendSq * (0.34f + flex * 0.44f) * rainDroop);
+                float curvePower = 1.25f + flex * 1.45f;
                 float gradPower = 2.2f - (cfg.bladeGradientCurve / 1000.0f) * 1.85f;
 
                 float prevX = rx, prevY = ry, prevZ = rz;
@@ -503,11 +523,13 @@ public class DenseGrassClient implements ClientModInitializer {
                 for (int s = 1; s != segments + 1; s++) {
                     float frac = (float) s / (float) segments;
                     float bendCurve = (float) Math.pow(frac, curvePower);
-                    float whipLag = MathHelper.sin(frac * 3.14159f) * flex * 0.20f * height;
+                    float tipWeight = (float) Math.pow(frac, 2.2f) * (0.45f + flex * 0.55f);
+                    float silkLag = MathHelper.sin(frac * 3.14159f) * flex * 0.12f * height;
 
-                    float curX = rx + bendX * bendCurve - MathHelper.sin(pocketDir) * whipLag;
-                    float curZ = rz + bendZ * bendCurve + MathHelper.cos(pocketDir) * whipLag;
-                    float curY = ry + (height * frac) - (maxDroop * bendCurve * frac);
+                    float curX = rx + bendX * bendCurve - dirX * silkLag * waveSurge + tipDanceX * tipWeight;
+                    float curZ = rz + bendZ * bendCurve - dirZ * silkLag * waveSurge + tipDanceZ * tipWeight;
+                    float tipVerticalBob = MathHelper.sin(tipPhase1 * 1.3f) * tipDanceAmp * 0.28f * tipWeight;
+                    float curY = ry + (height * frac) - (maxDroop * bendCurve * frac) + tipVerticalBob;
 
                     float wProfile = isRibbon ? (1.0f - frac * 0.42f) : Math.max(0.01f, 1.0f - frac);
                     float curSX = sideX * wProfile;
@@ -531,73 +553,62 @@ public class DenseGrassClient implements ClientModInitializer {
                         buffer.vertex(matrix, prevX + prevSX, prevY, prevZ + prevSZ).color(bR, bG, bB, 1.0f);
                         buffer.vertex(matrix, curX + curSX, yR, curZ + curSZ).color(bR, bG, bB, 1.0f);
 
-                        buffer.vertex(matrix, prevX - prevSX, prevY, prevZ - prevSZ).color(bR, bG, bB, 1.0f);
-                        buffer.vertex(matrix, curX + curSX, yR, curZ + curSZ).color(bR, bG, bB, 1.0f);
-                        buffer.vertex(matrix, curX - curSX, yL, curZ - curSZ).color(bR, bG, bB, 1.0f);
-                    } else {
-                        buffer.vertex(matrix, prevX - prevSX, prevY, prevZ - prevSZ).color(prevR, prevG, prevB, 1.0f);
-                        buffer.vertex(matrix, prevX + prevSX, prevY, prevZ + prevSZ).color(prevR, prevG, prevB, 1.0f);
-                        buffer.vertex(matrix, curX + curSX, curY, curZ + curSZ).color(curR, curG, curB, 1.0f);
-
-                        buffer.vertex(matrix, prevX - prevSX, prevY, prevZ - prevSZ).color(prevR, prevG, prevB, 1.0f);
-                        buffer.vertex(matrix, curX + curSX, curY, curZ + curSZ).color(curR, curG, curB, 1.0f);
-                        buffer.vertex(matrix, curX - curSX, curY, curZ - curSZ).color(curR, curG, curB, 1.0f);
-                    }
-
-                    prevX = curX; prevY = curY; prevZ = curZ;
-                    prevSX = curSX; prevSZ = curSZ;
-                    prevR = curR; prevG = curG; prevB = curB;
-                }
-            }
-        }
-
-        if (buffer != null) {
-            BufferRenderer.drawWithGlobalProgram(buffer.end());
-            RenderSystem.enableCull();
-        }
-
-        if (!LEAF_PARTICLES.isEmpty()) {
-            ensureLeafTexture(client);
-            renderLeafParticles(matrix, cam, context);
-        }
-    }
-
-    private void renderLeafParticles(Matrix4f matrix, Vec3d cam, WorldRenderContext context) {
-        if (LEAF_TEX_ID == null) return;
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableCull();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShaderTexture(0, LEAF_TEX_ID);
-        RenderSystem.setShader(GameRenderer::getPositionTexColorProgram);
-
-        BufferBuilder pBuf = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
-        float yaw = context.camera().getYaw() * 0.01745329f;
-        float rightX = MathHelper.cos(yaw);
-        float rightZ = MathHelper.sin(yaw);
-
-        for (int i = 0; i != LEAF_PARTICLES.size(); i++) {
-            LeafParticle p = LEAF_PARTICLES.get(i);
-            float rx = (float) (p.x - cam.x);
-            float ry = (float) (p.y - cam.y);
-            float rz = (float) (p.z - cam.z);
-
-            float c = MathHelper.cos(p.rot) * p.scale;
-            float s = MathHelper.sin(p.rot) * p.scale;
-            float ux = rightX * c;
-            float uz = rightZ * c;
-            float vy = p.scale;
-            float alpha = 1.0f - ((float) p.age / (float) p.maxAge);
-
-            pBuf.vertex(matrix, rx - ux, ry - vy + s, rz - uz).texture(0.0f, 1.0f).color(p.r, p.g, p.b, alpha);
-            pBuf.vertex(matrix, rx + ux, ry - vy - s, rz + uz).texture(1.0f, 1.0f).color(p.r, p.g, p.b, alpha);
-            pBuf.vertex(matrix, rx + ux, ry + vy - s, rz + uz).texture(1.0f, 0.0f).color(p.r, p.g, p.b, alpha);
-            pBuf.vertex(matrix, rx - ux, ry + vy + s, rz - uz).texture(0.0f, 0.0f).color(p.r, p.g, p.b, alpha);
-        }
-
-        BufferRenderer.drawWithGlobalProgram(pBuf.end());
-        RenderSystem.disableBlend();
-        RenderSystem.enableCull();
-    }
+buffer.vertex(matrix, prevX - prevSX, prevY, prevZ - prevSZ).color(bR, bG, bB, 1.0f);
+buffer.vertex(matrix, curX + curSX, yR, curZ + curSZ).color(bR, bG, bB, 1.0f);
+buffer.vertex(matrix, curX - curSX, yL, curZ - curSZ).color(bR, bG, bB, 1.0f);
+} else {
+buffer.vertex(matrix, prevX - prevSX, prevY, prevZ - prevSZ).color(prevR, prevG, prevB, 1.0f);
+buffer.vertex(matrix, prevX + prevSX, prevY, prevZ + prevSZ).color(prevR, prevG, prevB, 1.0f);
+buffer.vertex(matrix, curX + curSX, curY, curZ + curSZ).color(curR, curG, curB, 1.0f);
+buffer.vertex(matrix, prevX - prevSX, prevY, prevZ - prevSZ).color(prevR, prevG, prevB, 1.0f);
+buffer.vertex(matrix, curX + curSX, curY, curZ + curSZ).color(curR, curG, curB, 1.0f);
+buffer.vertex(matrix, curX - curSX, curY, curZ - curSZ).color(curR, curG, curB, 1.0f);
 }
-
+prevX = curX; prevY = curY; prevZ = curZ;
+prevSX = curSX; prevSZ = curSZ;
+prevR = curR; prevG = curG; prevB = curB;
+}
+}
+}
+if (buffer != null) {
+BufferRenderer.drawWithGlobalProgram(buffer.end());
+RenderSystem.enableCull();
+}
+if (!LEAF_PARTICLES.isEmpty()) {
+ensureLeafTexture(client);
+renderLeafParticles(matrix, cam, context);
+}
+}
+private void renderLeafParticles(Matrix4f matrix, Vec3d cam, WorldRenderContext context) {
+if (LEAF_TEX_ID == null) return;
+RenderSystem.enableDepthTest();
+RenderSystem.disableCull();
+RenderSystem.enableBlend();
+RenderSystem.defaultBlendFunc();
+RenderSystem.setShaderTexture(0, LEAF_TEX_ID);
+RenderSystem.setShader(GameRenderer::getPositionTexColorProgram);
+BufferBuilder pBuf = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+float yaw = context.camera().getYaw() * 0.01745329f;
+float rightX = MathHelper.cos(yaw);
+float rightZ = MathHelper.sin(yaw);
+for (int i = 0; i != LEAF_PARTICLES.size(); i++) {
+LeafParticle p = LEAF_PARTICLES.get(i);
+float rx = (float) (p.x - cam.x);
+float ry = (float) (p.y - cam.y);
+float rz = (float) (p.z - cam.z);
+float c = MathHelper.cos(p.rot) * p.scale;
+float s = MathHelper.sin(p.rot) * p.scale;
+float ux = rightX * c;
+float uz = rightZ * c;
+float vy = p.scale;
+float alpha = 1.0f - ((float) p.age / (float) p.maxAge);
+pBuf.vertex(matrix, rx - ux, ry - vy + s, rz - uz).texture(0.0f, 1.0f).color(p.r, p.g, p.b, alpha);
+pBuf.vertex(matrix, rx + ux, ry - vy - s, rz + uz).texture(1.0f, 1.0f).color(p.r, p.g, p.b, alpha);
+pBuf.vertex(matrix, rx + ux, ry + vy - s, rz + uz).texture(1.0f, 0.0f).color(p.r, p.g, p.b, alpha);
+pBuf.vertex(matrix, rx - ux, ry + vy + s, rz - uz).texture(0.0f, 0.0f).color(p.r, p.g, p.b, alpha);
+}
+BufferRenderer.drawWithGlobalProgram(pBuf.end());
+RenderSystem.disableBlend();
+RenderSystem.enableCull();
+}
+}
