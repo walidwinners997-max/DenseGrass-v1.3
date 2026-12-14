@@ -278,16 +278,13 @@ public class DenseGrassClient implements ClientModInitializer {
 
         BufferBuilder buffer = null;
 
-        float typeH = 1.0f, typeW = 1.0f, typeLean = 1.0f, typeTop = 0.65f, typeBelly = 0.75f, typeFlex = 1.0f;
-        if (cfg.grassType == DenseGrassConfig.GrassType.SILK_THREADS) {
-            typeH = 1.40f; typeW = 0.55f; typeLean = 1.35f; typeTop = 0.05f; typeBelly = 0.35f; typeFlex = 1.35f;
-        } else if (cfg.grassType == DenseGrassConfig.GrassType.WILD_MEADOW) {
-            typeH = 1.30f; typeW = 1.15f; typeLean = 2.15f; typeTop = 0.15f; typeBelly = 0.65f; typeFlex = 1.10f;
-        } else if (cfg.grassType == DenseGrassConfig.GrassType.VELVET_CARPET) {
-            typeH = 0.65f; typeW = 1.25f; typeLean = 0.70f; typeTop = 0.45f; typeBelly = 0.85f; typeFlex = 0.75f;
-        } else if (cfg.grassType == DenseGrassConfig.GrassType.FINE_NEEDLES) {
-            typeH = 1.05f; typeW = 0.48f; typeLean = 0.90f; typeTop = 0.02f; typeBelly = 0.25f; typeFlex = 1.15f;
-        }
+        boolean isRibbon = (cfg.grassType == DenseGrassConfig.GrassType.BANDED_RIBBON);
+        boolean isSpire = (cfg.grassType == DenseGrassConfig.GrassType.SILK_SPIRE);
+        boolean isWild = (cfg.grassType == DenseGrassConfig.GrassType.WILD_MEADOW);
+
+        float typeH = isSpire ? 1.25f : (isWild ? 1.32f : 1.08f);
+        float typeW = isSpire ? 0.68f : 1.08f;
+        float typeLean = isWild ? 2.15f : 1.15f;
 
         float baseH = (cfg.bladeHeight / 85.0f) * typeH;
         float baseW = (cfg.bladeWidth / 1050.0f) * typeW;
@@ -490,29 +487,29 @@ public class DenseGrassClient implements ClientModInitializer {
                     bTop = MathHelper.lerp(snowFrost, bTop, 1.00f);
                 }
 
-                float flex = MathHelper.clamp((cfg.silkFlexibility / 1000.0f) * typeFlex, 0.0f, 1.0f);
-                int segments = isFarLOD ? 1 : (1 + (int) (flex * 6.0f));
+                float flex = MathHelper.clamp(cfg.silkFlexibility / 1000.0f, 0.0f, 1.0f);
+                int segments = isFarLOD ? 1 : (2 + (int) (flex * 5.0f));
                 float totalBendSq = bendX * bendX + bendZ * bendZ;
                 float rainDroop = isRaining ? 1.25f : 1.0f;
-                float maxDroop = Math.min(height * 0.42f, totalBendSq * (0.28f + flex * 0.38f) * rainDroop);
-                float curvePower = 1.15f + flex * 1.35f;
+                float maxDroop = Math.min(height * 0.42f, totalBendSq * (0.30f + flex * 0.40f) * rainDroop);
+                float curvePower = 1.20f + flex * 1.40f;
                 float gradPower = 2.2f - (cfg.bladeGradientCurve / 1000.0f) * 1.85f;
 
                 float prevX = rx, prevY = ry, prevZ = rz;
                 float prevSX = sideX, prevSZ = sideZ;
                 float prevR = r0, prevG = g0, prevB = b0;
+                float slantTilt = ((bladeHash > 0.5f) ? 1.0f : -1.0f) * 0.032f * height;
 
                 for (int s = 1; s != segments + 1; s++) {
                     float frac = (float) s / (float) segments;
                     float bendCurve = (float) Math.pow(frac, curvePower);
-                    float whipLag = MathHelper.sin(frac * 3.14159f) * flex * 0.18f * height;
+                    float whipLag = MathHelper.sin(frac * 3.14159f) * flex * 0.20f * height;
 
                     float curX = rx + bendX * bendCurve - MathHelper.sin(pocketDir) * whipLag;
                     float curZ = rz + bendZ * bendCurve + MathHelper.cos(pocketDir) * whipLag;
                     float curY = ry + (height * frac) - (maxDroop * bendCurve * frac);
 
-                    float wProfile = (1.0f - frac) * 1.0f + MathHelper.sin(frac * 3.14159f) * (typeBelly - 0.5f) * 0.45f + frac * typeTop;
-                    wProfile = Math.max(0.02f, wProfile);
+                    float wProfile = isRibbon ? (1.0f - frac * 0.42f) : Math.max(0.01f, 1.0f - frac);
                     float curSX = sideX * wProfile;
                     float curSZ = sideZ * wProfile;
 
@@ -521,13 +518,31 @@ public class DenseGrassClient implements ClientModInitializer {
                     float curG = MathHelper.lerp(colorFrac, g0, gTop);
                     float curB = MathHelper.lerp(colorFrac, b0, bTop);
 
-                    buffer.vertex(matrix, prevX - prevSX, prevY, prevZ - prevSZ).color(prevR, prevG, prevB, 1.0f);
-                    buffer.vertex(matrix, prevX + prevSX, prevY, prevZ + prevSZ).color(prevR, prevG, prevB, 1.0f);
-                    buffer.vertex(matrix, curX + curSX, curY, curZ + curSZ).color(curR, curG, curB, 1.0f);
+                    if (isRibbon && !isFarLOD) {
+                        int bandIdx = Math.min(3, (int) (((float) (s - 1) / (float) segments) * 4.0f));
+                        float bandStep = (float) Math.pow((bandIdx + 0.5f) / 4.0f, gradPower);
+                        float bR = MathHelper.lerp(bandStep, r0, rTop);
+                        float bG = MathHelper.lerp(bandStep, g0, gTop);
+                        float bB = MathHelper.lerp(bandStep, b0, bTop);
+                        float yL = (s == segments) ? (curY - slantTilt) : curY;
+                        float yR = (s == segments) ? (curY + slantTilt) : curY;
 
-                    buffer.vertex(matrix, prevX - prevSX, prevY, prevZ - prevSZ).color(prevR, prevG, prevB, 1.0f);
-                    buffer.vertex(matrix, curX + curSX, curY, curZ + curSZ).color(curR, curG, curB, 1.0f);
-                    buffer.vertex(matrix, curX - curSX, curY, curZ - curSZ).color(curR, curG, curB, 1.0f);
+                        buffer.vertex(matrix, prevX - prevSX, prevY, prevZ - prevSZ).color(bR, bG, bB, 1.0f);
+                        buffer.vertex(matrix, prevX + prevSX, prevY, prevZ + prevSZ).color(bR, bG, bB, 1.0f);
+                        buffer.vertex(matrix, curX + curSX, yR, curZ + curSZ).color(bR, bG, bB, 1.0f);
+
+                        buffer.vertex(matrix, prevX - prevSX, prevY, prevZ - prevSZ).color(bR, bG, bB, 1.0f);
+                        buffer.vertex(matrix, curX + curSX, yR, curZ + curSZ).color(bR, bG, bB, 1.0f);
+                        buffer.vertex(matrix, curX - curSX, yL, curZ - curSZ).color(bR, bG, bB, 1.0f);
+                    } else {
+                        buffer.vertex(matrix, prevX - prevSX, prevY, prevZ - prevSZ).color(prevR, prevG, prevB, 1.0f);
+                        buffer.vertex(matrix, prevX + prevSX, prevY, prevZ + prevSZ).color(prevR, prevG, prevB, 1.0f);
+                        buffer.vertex(matrix, curX + curSX, curY, curZ + curSZ).color(curR, curG, curB, 1.0f);
+
+                        buffer.vertex(matrix, prevX - prevSX, prevY, prevZ - prevSZ).color(prevR, prevG, prevB, 1.0f);
+                        buffer.vertex(matrix, curX + curSX, curY, curZ + curSZ).color(curR, curG, curB, 1.0f);
+                        buffer.vertex(matrix, curX - curSX, curY, curZ - curSZ).color(curR, curG, curB, 1.0f);
+                    }
 
                     prevX = curX; prevY = curY; prevZ = curZ;
                     prevSX = curSX; prevSZ = curSZ;
