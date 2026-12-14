@@ -14,44 +14,41 @@ public class DenseGrassConfig {
     public static DenseGrassConfig INSTANCE = new DenseGrassConfig();
 
     public enum GrassType {
+        SILK_BLADE,
         BANDED_RIBBON,
-        SILK_SPIRE,
         WILD_MEADOW
     }
 
     public boolean enabled = true;
-    public GrassType grassType = GrassType.BANDED_RIBBON;
+    public GrassType grassType = GrassType.SILK_BLADE;
 
     public int renderChunks = 4;
-    public int density = 48;
-    public int bladeHeight = 58;
-    public int bladeWidth = 125;
-    public int heightVariation = 480;
-    public int clumpScale = 180;
-    public int clumpStrength = 620;
-    public int randomLean = 480;
+    public int density = 56;
+    public int bladeHeight = 62;
+    public int bladeWidth = 115;
+    public int heightVariation = 420;
+    public int patchContrast = 550;
 
-    public int windSpeed = 160;
-    public int windStrength = 360;
-    public int pocketTurbulence = 650;
-    public int silkFlexibility = 950;
+    public int windSpeed = 140;
+    public int windStrength = 420;
+    public int waveScale = 520;
+    public int tipSway = 650;
 
     public boolean physicalEnabled = true;
     public int entityPush = 850;
     public float bendDurationSec = 4.0f;
-    public int recoverySmoothness = 620;
+    public int recoverySmoothness = 650;
 
-    public int tipColorTone = 500;
-    public int sunlitTip = 750;
-    public int bladeGradientCurve = 500;
-    public int greenSaturation = 550;
-    public int rootShadow = 220;
-    public int goldenTip = 380;
+    public int rootShadow = 780;
+    public int greenVibrance = 680;
+    public int sunHighlight = 720;
+    public int bladeShadowContrast = 650;
+    public int warmTipTint = 340;
+    public int tipBrightness = 580;
 
     public boolean weatherEffects = true;
     public boolean windParticles = true;
-    public int particleRate = 280;
-
+    public int particleRate = 220;
     public static DenseGrassConfig get() {
         if (INSTANCE == null) {
             INSTANCE = load();
@@ -61,46 +58,43 @@ public class DenseGrassConfig {
 
     public void resetDefaults() {
         this.enabled = true;
-        this.grassType = GrassType.BANDED_RIBBON;
+        this.grassType = GrassType.SILK_BLADE;
         this.renderChunks = 4;
-        this.density = 48;
-        this.bladeHeight = 58;
-        this.bladeWidth = 125;
-        this.heightVariation = 480;
-        this.clumpScale = 180;
-        this.clumpStrength = 620;
-        this.randomLean = 480;
-        this.windSpeed = 160;
-        this.windStrength = 360;
-        this.pocketTurbulence = 650;
-        this.silkFlexibility = 950;
+        this.density = 56;
+        this.bladeHeight = 62;
+        this.bladeWidth = 115;
+        this.heightVariation = 420;
+        this.patchContrast = 550;
+        this.windSpeed = 140;
+        this.windStrength = 420;
+        this.waveScale = 520;
+        this.tipSway = 650;
         this.physicalEnabled = true;
         this.entityPush = 850;
         this.bendDurationSec = 4.0f;
-        this.recoverySmoothness = 620;
-        this.tipColorTone = 500;
-        this.sunlitTip = 750;
-        this.bladeGradientCurve = 500;
-        this.greenSaturation = 550;
-        this.rootShadow = 220;
-        this.goldenTip = 380;
+        this.recoverySmoothness = 650;
+        this.rootShadow = 780;
+        this.greenVibrance = 680;
+        this.sunHighlight = 720;
+        this.bladeShadowContrast = 650;
+        this.warmTipTint = 340;
+        this.tipBrightness = 580;
         this.weatherEffects = true;
         this.windParticles = true;
-        this.particleRate = 280;
+        this.particleRate = 220;
     }
 
     public void applyPreset(int mode) {
         resetDefaults();
         if (mode == 0) {
             this.renderChunks = 3;
-            this.density = 24;
-            this.silkFlexibility = 400;
-            this.particleRate = 120;
+            this.density = 36;
+            this.particleRate = 100;
         } else if (mode == 2) {
             this.renderChunks = 5;
-            this.density = 75;
-            this.silkFlexibility = 1000;
-            this.particleRate = 450;
+            this.density = 80;
+            this.bladeHeight = 72;
+            this.particleRate = 350;
         }
     }
 
@@ -110,7 +104,7 @@ public class DenseGrassConfig {
                 DenseGrassConfig cfg = GSON.fromJson(reader, DenseGrassConfig.class);
                 if (cfg != null) {
                     if (cfg.grassType == null) {
-                        cfg.grassType = GrassType.BANDED_RIBBON;
+                        cfg.grassType = GrassType.SILK_BLADE;
                     }
                     return cfg;
                 }
@@ -131,4 +125,3 @@ public class DenseGrassConfig {
         }
     }
 }
-
