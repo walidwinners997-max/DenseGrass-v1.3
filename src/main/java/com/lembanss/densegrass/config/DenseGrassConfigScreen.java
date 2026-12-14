@@ -107,25 +107,26 @@ public class DenseGrassConfigScreen extends Screen {
                 y += 24;
             }
         } else if (activeTab == 4) {
+            this.addDrawableChild(new IntSlider(col1, y, 310, 18, "Tip Color (0:Black - 250:Dark - 500:Green - 1000:White)", 0, 1000, cfg.tipColorTone, v -> cfg.tipColorTone = v));
+            y += step;
+
             this.addDrawableChild(new IntSlider(col1, y, 150, 18, "Root Deep Shadow", 0, 1000, cfg.rootShadow, v -> cfg.rootShadow = v));
             this.addDrawableChild(new IntSlider(col2, y, 150, 18, "Blade Shadow Contrast", 0, 1000, cfg.bladeShadowContrast, v -> cfg.bladeShadowContrast = v));
             y += step;
 
-            this.addDrawableChild(new IntSlider(col1, y, 150, 18, "Green Vibrance", 0, 1000, cfg.greenVibrance, v -> cfg.greenVibrance = v));
+            this.addDrawableChild(new IntSlider(col1, y, 150, 18, "Pure Green Vibrance", 0, 1000, cfg.greenVibrance, v -> cfg.greenVibrance = v));
             this.addDrawableChild(new IntSlider(col2, y, 150, 18, "Sunlit Wave Glow", 0, 1000, cfg.sunHighlight, v -> cfg.sunHighlight = v));
             y += step;
 
-            this.addDrawableChild(new IntSlider(col1, y, 150, 18, "Warm Tip Tint", 0, 1000, cfg.warmTipTint, v -> cfg.warmTipTint = v));
-            this.addDrawableChild(new IntSlider(col2, y, 150, 18, "Tip Brightness", 0, 1000, cfg.tipBrightness, v -> cfg.tipBrightness = v));
-            y += step;
-
+            this.addDrawableChild(new IntSlider(col1, y, 150, 18, "Warm Sun Tint", 0, 1000, cfg.warmTipTint, v -> cfg.warmTipTint = v));
             this.addDrawableChild(ButtonWidget.builder(
                 Text.literal("Snow & Weather: " + (cfg.weatherEffects ? "§aON" : "§cOFF")),
                 b -> {
                     cfg.weatherEffects = !cfg.weatherEffects;
                     b.setMessage(Text.literal("Snow & Weather: " + (cfg.weatherEffects ? "§aON" : "§cOFF")));
-                }).dimensions(col1, y, 310, 18).build());
+                }).dimensions(col2, y, 150, 18).build());
         }
+
         int preY = this.height - 44;
         this.addDrawableChild(ButtonWidget.builder(Text.literal("§bUltra FPS (90+)"), b -> {
             cfg.applyPreset(0);
