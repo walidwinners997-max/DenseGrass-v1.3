@@ -22,7 +22,7 @@ public class DenseGrassConfig {
     public boolean enabled = true;
     public GrassType grassType = GrassType.SILK_BLADE;
 
-    // 1. Blades & Field (نفس فعالية خيارات الصورة الثانية)
+    // 1. Blades & Field
     public int strandsPerBlock = 64;        // 1 -> 160
     public float meadowSparsity = 0.08f;    // 0.00 -> 1.00
     public float strandHeight = 0.95f;      // 0.20 -> 2.50
@@ -32,10 +32,10 @@ public class DenseGrassConfig {
     public float breezeSpeedCap = 1.25f;    // 0.00x -> 3.00x
     public boolean replaceVanillaGrass = false;
 
-    // 2. Color & Shading (نفس فعالية خيارات الصورة الأولى)
+    // 2. Color & Shading
     public float fieldBrightness = 1.00f;   // 0.30x -> 1.80x
     public int leafHueShiftDeg = 8;         // 0 -> 35 degrees
-    public float rootTintMult = 1.00f;      // 0.50x -> 1.50x (1.00x = مطابق للبلوكة 100%)
+    public float rootTintMult = 1.00f;      // 0.50x -> 1.50x
     public float tipGlowMult = 1.35f;       // 0.50x -> 2.20x
     public float gradientCurve = 1.45f;     // 0.30 -> 3.00
     public boolean shaderShadowSync = false;
@@ -49,6 +49,8 @@ public class DenseGrassConfig {
     public float recoveryTimeSec = 4.0f;
     public boolean windParticles = true;
     public int particleRate = 180;
+    public int maxParticles = 35;
+
     public static DenseGrassConfig get() {
         if (INSTANCE == null) {
             INSTANCE = load();
@@ -81,6 +83,7 @@ public class DenseGrassConfig {
         this.recoveryTimeSec = 4.0f;
         this.windParticles = true;
         this.particleRate = 180;
+        this.maxParticles = 35;
     }
 
     public void applyPreset(int mode) {
@@ -89,11 +92,13 @@ public class DenseGrassConfig {
             this.viewRadiusBlocks = 40;
             this.strandsPerBlock = 38;
             this.particleRate = 60;
+            this.maxParticles = 15;
         } else if (mode == 2) { // Ultra Lush
             this.viewRadiusBlocks = 72;
             this.strandsPerBlock = 96;
             this.strandHeight = 1.15f;
             this.particleRate = 300;
+            this.maxParticles = 75;
         }
     }
 
@@ -124,3 +129,4 @@ public class DenseGrassConfig {
         }
     }
 }
+
