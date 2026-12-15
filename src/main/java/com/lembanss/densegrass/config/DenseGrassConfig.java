@@ -9,7 +9,7 @@ import java.nio.file.Files;
 
 public class DenseGrassConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static DenseGrassConfig INSTANCE = null;
+    public static DenseGrassConfig INSTANCE = load();
 
     public enum GrassType {
         SILK_BLADE,
