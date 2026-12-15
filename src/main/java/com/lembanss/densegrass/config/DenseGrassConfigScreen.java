@@ -43,19 +43,19 @@ public class DenseGrassConfigScreen extends Screen {
         int step = 22;
 
         if (activeTab == 0) {
-            this.addDrawableChild(new IntSlider(col1, y, 160, 18, "Strands Per Block", "", 1, 160, cfg.strandsPerBlock, v -> cfg.strandsPerBlock = v));
+            this.addDrawableChild(new IntSlider(col1, y, 160, 18, "Strands Per Block", "", 1, 240, cfg.strandsPerBlock, v -> cfg.strandsPerBlock = v));
             this.addDrawableChild(new FloatSlider(col2, y, 160, 18, "Meadow Sparsity", "", 0.00f, 1.00f, cfg.meadowSparsity, v -> cfg.meadowSparsity = v));
             y += step;
 
-            this.addDrawableChild(new FloatSlider(col1, y, 160, 18, "Strand Height", "", 0.20f, 2.50f, cfg.strandHeight, v -> cfg.strandHeight = v));
-            this.addDrawableChild(new FloatSlider(col2, y, 160, 18, "Height Variance", "x", 0.00f, 1.50f, cfg.heightVariance, v -> cfg.heightVariance = v));
+            this.addDrawableChild(new FloatSlider(col1, y, 160, 18, "Strand Height", "", 0.15f, 4.00f, cfg.strandHeight, v -> cfg.strandHeight = v));
+            this.addDrawableChild(new FloatSlider(col2, y, 160, 18, "Height Variance", "x", 0.00f, 3.00f, cfg.heightVariance, v -> cfg.heightVariance = v));
             y += step;
 
-            this.addDrawableChild(new FloatSlider(col1, y, 160, 18, "Strand Width", "x", 0.30f, 2.50f, cfg.strandWidth, v -> cfg.strandWidth = v));
+            this.addDrawableChild(new FloatSlider(col1, y, 160, 18, "Strand Width", "x", 0.20f, 4.00f, cfg.strandWidth, v -> cfg.strandWidth = v));
             this.addDrawableChild(new IntSlider(col2, y, 160, 18, "View Radius", " blocks", 16, 128, cfg.viewRadiusBlocks, v -> cfg.viewRadiusBlocks = v));
             y += step;
 
-            this.addDrawableChild(new FloatSlider(col1, y, 160, 18, "Breeze Speed Cap", "x", 0.00f, 3.00f, cfg.breezeSpeedCap, v -> cfg.breezeSpeedCap = v));
+            this.addDrawableChild(new FloatSlider(col1, y, 160, 18, "Breeze Speed Cap", "x", 0.00f, 5.00f, cfg.breezeSpeedCap, v -> cfg.breezeSpeedCap = v));
             this.addDrawableChild(ButtonWidget.builder(Text.literal("Foliage Style: §e" + getStyleName()), b -> {
                 DenseGrassConfig.GrassType[] vals = DenseGrassConfig.GrassType.values();
                 cfg.grassType = vals[(cfg.grassType.ordinal() + 1) % vals.length];
@@ -76,17 +76,16 @@ public class DenseGrassConfigScreen extends Screen {
                     cfg.enabled = !cfg.enabled;
                     b.setMessage(Text.literal("DenseGrass Mod: " + (cfg.enabled ? "§aON" : "§cOFF")));
                 }).dimensions(col2, y, 160, 18).build());
-
         } else if (activeTab == 1) {
-            this.addDrawableChild(new FloatSlider(col1, y, 160, 18, "Field Brightness", "x", 0.30f, 1.80f, cfg.fieldBrightness, v -> cfg.fieldBrightness = v));
-            this.addDrawableChild(new IntSlider(col2, y, 160, 18, "Leaf Hue Shift", " deg", 0, 35, cfg.leafHueShiftDeg, v -> cfg.leafHueShiftDeg = v));
+            this.addDrawableChild(new FloatSlider(col1, y, 160, 18, "Field Brightness", "x", 0.20f, 2.50f, cfg.fieldBrightness, v -> cfg.fieldBrightness = v));
+            this.addDrawableChild(new IntSlider(col2, y, 160, 18, "Leaf Hue Shift", " deg", 0, 60, cfg.leafHueShiftDeg, v -> cfg.leafHueShiftDeg = v));
             y += step;
 
-            this.addDrawableChild(new FloatSlider(col1, y, 160, 18, "Root Tint Mult", "x", 0.50f, 1.50f, cfg.rootTintMult, v -> cfg.rootTintMult = v));
-            this.addDrawableChild(new FloatSlider(col2, y, 160, 18, "Tip Glow Mult", "x", 0.50f, 2.20f, cfg.tipGlowMult, v -> cfg.tipGlowMult = v));
+            this.addDrawableChild(new FloatSlider(col1, y, 160, 18, "Root Tint Mult", "x", 0.40f, 1.80f, cfg.rootTintMult, v -> cfg.rootTintMult = v));
+            this.addDrawableChild(new FloatSlider(col2, y, 160, 18, "Tip Glow Mult", "x", 0.40f, 3.00f, cfg.tipGlowMult, v -> cfg.tipGlowMult = v));
             y += step;
 
-            this.addDrawableChild(new FloatSlider(col1, y, 160, 18, "Gradient Curve", "", 0.30f, 3.00f, cfg.gradientCurve, v -> cfg.gradientCurve = v));
+            this.addDrawableChild(new FloatSlider(col1, y, 160, 18, "Gradient Curve", "", 0.20f, 4.00f, cfg.gradientCurve, v -> cfg.gradientCurve = v));
             this.addDrawableChild(ButtonWidget.builder(
                 Text.literal("Shader Shadow Sync: " + (cfg.shaderShadowSync ? "§aON" : "§cOFF")),
                 b -> {
@@ -120,9 +119,8 @@ public class DenseGrassConfigScreen extends Screen {
             this.addDrawableChild(new IntSlider(col2, y, 160, 18, "Leaf Spawn Rate", "", 0, 1000, cfg.particleRate, v -> cfg.particleRate = v));
             y += step;
 
-            this.addDrawableChild(new IntSlider(col1, y, 330, 18, "Max Leaf Particles", "", 0, 120, cfg.maxParticles, v -> cfg.maxParticles = v));
+            this.addDrawableChild(new IntSlider(col1, y, 330, 18, "Max Leaf Particles", "", 0, 250, cfg.maxParticles, v -> cfg.maxParticles = v));
         }
-
         int preY = this.height - 44;
         this.addDrawableChild(ButtonWidget.builder(Text.literal("§bPerformance"), b -> {
             cfg.applyPreset(0);
@@ -242,4 +240,3 @@ public class DenseGrassConfigScreen extends Screen {
         }
     }
 }
-
