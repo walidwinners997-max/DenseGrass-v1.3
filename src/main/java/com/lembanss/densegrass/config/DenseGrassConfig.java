@@ -4,17 +4,12 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import net.fabricmc.loader.api.FabricLoader;
 import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
-import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 
 public class DenseGrassConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    public static DenseGrassConfig INSTANCE = null;
-
-    private static File getConfigFile() {
-        return FabricLoader.getInstance().getConfigDir().resolve("densegrass.json").toFile();
-    }
+    private static DenseGrassConfig INSTANCE = null;
 
     public enum GrassType {
         SILK_BLADE,
@@ -53,6 +48,7 @@ public class DenseGrassConfig {
     public boolean windParticles = true;
     public int particleRate = 220;
     public int maxParticles = 50;
+
     public static DenseGrassConfig get() {
         if (INSTANCE == null) {
             INSTANCE = load();
@@ -107,41 +103,27 @@ public class DenseGrassConfig {
 
     public static DenseGrassConfig load() {
         try {
-            File file = getConfigFile();
-            if (file.exists()) {
-                try (FileReader reader = new FileReader(file)) {
-                    DenseGrassConfig cfg = GSON.fromJson(reader, DenseGrassConfig.class);
-                    if (cfg != null) {
-                        if (cfg.grassType == null) {
-                            cfg.grassType = GrassType.SILK_BLADE;
-                        }
-                        if (cfg.maxParticles <= 0 && cfg.windParticles) {
-                            cfg.maxParticles = 50;
-                        }
-                        return cfg;
-                    }
+            File file = FabricLoader.getInstance().getConfigDir().resolve("densegrass.json").toFile();
+            if (file.exists() && file.length() > 5) {
+                String json = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+                DenseGrassConfig cfg = GSON.fromJson(json, DenseGrassConfig.class);
+                if (cfg != null) {
+                    if (cfg.grassType == null) cfg.grassType = GrassType.SILK_BLADE;
+                    if (cfg.maxParticles <= 0 && cfg.windParticles) cfg.maxParticles = 50;
+                    return cfg;
                 }
             }
-        } catch (Throwable e) {
-            e.printStackTrace();
+        } catch (Throwable ignored) {
         }
-        DenseGrassConfig def = new DenseGrassConfig();
-        def.save();
-        return def;
+        return new DenseGrassConfig();
     }
 
     public void save() {
         try {
-            File file = getConfigFile();
-            File parent = file.getParentFile();
-            if (parent != null && !parent.exists()) {
-                parent.mkdirs();
-            }
-            try (FileWriter writer = new FileWriter(file)) {
-                GSON.toJson(this, writer);
-            }
-        } catch (Throwable e) {
-            e.printStackTrace();
+            File file = FabricLoader.getInstance().getConfigDir().resolve("densegrass.json").toFile();
+            if (file.getParentFile() != null) file.getParentFile().mkdirs();
+            Files.writeString(file.toPath(), GSON.toJson(this), StandardCharsets.UTF_8);
+        } catch (Throwable ignored) {
         }
     }
 }
