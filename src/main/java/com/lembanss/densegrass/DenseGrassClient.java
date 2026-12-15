@@ -66,13 +66,6 @@ public class DenseGrassClient implements ClientModInitializer {
 
         return MathHelper.lerp(uz, MathHelper.lerp(ux, a, b), MathHelper.lerp(ux, c, d));
     }
-
-    private static float fbmHeight(float x, float z) {
-        float n1 = valueNoise(x * 0.085f, z * 0.085f);
-        float n2 = valueNoise(x * 0.25f + 17.3f, z * 0.25f - 9.1f);
-        float n3 = valueNoise(x * 0.70f - 5.7f, z * 0.70f + 23.4f);
-        return n1 * 0.56f + n2 * 0.29f + n3 * 0.15f;
-    }
     private static class TrailNode {
         final float x, y, z, dirX, dirZ;
         final long timeMs;
@@ -184,7 +177,7 @@ public class DenseGrassClient implements ClientModInitializer {
         int maxY = Math.min(client.world.getTopY() - 1, pPos.getY() + 16);
 
         boolean isWild = (cfg.grassType == DenseGrassConfig.GrassType.WILD_MEADOW);
-        float baseH = cfg.strandHeight * (isWild ? 1.22f : 1.00f);
+        float baseH = cfg.strandHeight * (isWild ? 1.25f : 1.00f);
         float sparsity = MathHelper.clamp(cfg.meadowSparsity, 0.0f, 0.98f);
         float bright = cfg.fieldBrightness * (cfg.shaderShadowSync ? 0.84f : 1.00f);
         float hueShiftRad = (cfg.leafHueShiftDeg / 180.0f) * 3.14159f;
@@ -276,18 +269,20 @@ public class DenseGrassClient implements ClientModInitializer {
                                 float gBlock = ((color >> 8) & 255) / 255.0f;
                                 float bBlock = (color & 255) / 255.0f;
 
-                                float bHash = hash2D((int) (wx * 71.0f + k * 13), (int) (wz * 71.0f - k * 17));
+                                float bHash = hash2D((int) (wx * 83.0f + k * 17), (int) (wz * 83.0f - k * 23));
+                                float rHeight = hash2D((int) (wx * 137.0f - k * 41), (int) (wz * 137.0f + k * 59));
                                 float shadeHash = hash2D((int) (wx * 113.0f - k * 23), (int) (wz * 113.0f + k * 29));
 
-                                float patchNoise = fbmHeight(wx, wz);
-                                float tuftSpike = (bHash > 0.72f) ? ((bHash - 0.72f) * 2.4f) : 0.0f;
-                                float combinedVar = MathHelper.clamp((patchNoise * 0.75f) + (bHash * 0.25f) + tuftSpike, 0.0f, 1.0f);
+                                // عشوائية حقيقية لكل شعيرة مثل Grassier Grass (أغلبية قزمة/متوسطة + خصلات عشوائية طويلة جداً)
+                                float microCluster = valueNoise(wx * 0.45f, wz * 0.45f);
+                                float wildRandom = (float) Math.pow(rHeight, 2.35f) * 0.80f + microCluster * 0.25f;
+                                float chaosMix = MathHelper.clamp(wildRandom, 0.0f, 1.0f);
 
                                 float varRatio = MathHelper.clamp(cfg.heightVariance / 3.00f, 0.0f, 1.0f);
-                                float minMult = MathHelper.lerp(varRatio, 1.0f, 0.28f);
-                                float maxMult = MathHelper.lerp(varRatio, 1.0f, 3.40f);
-                                float rawH = baseH * MathHelper.lerp(combinedVar, minMult, maxMult) * Math.max(0.35f, horizon);
-                                float h = Math.max(0.22f, rawH);
+                                float minMult = MathHelper.lerp(varRatio, 1.0f, 0.14f);
+                                float maxMult = MathHelper.lerp(varRatio, 1.0f, 4.80f);
+                                float rawH = baseH * MathHelper.lerp(chaosMix, minMult, maxMult) * Math.max(0.35f, horizon);
+                                float h = Math.max(0.14f, rawH);
 
                                 float ang = bHash * 6.283185f;
                                 float hShift = (bHash - 0.5f) * hueShiftRad;
@@ -447,7 +442,7 @@ public class DenseGrassClient implements ClientModInitializer {
         long nowNano = System.nanoTime();
         if (lastNanoTime != 0L && cfg.breezeSpeedCap > 0.001f) {
             double dt = Math.min(0.05, (nowNano - lastNanoTime) / 1_000_000_000.0);
-            fluidTime += dt * cfg.breezeSpeedCap * 1.35 * rainMult;
+            fluidTime += dt * cfg.breezeSpeedCap * 0.72 * rainMult;
         }
         lastNanoTime = nowNano;
 
@@ -463,19 +458,20 @@ public class DenseGrassClient implements ClientModInitializer {
 
         boolean isRibbon = (cfg.grassType == DenseGrassConfig.GrassType.BANDED_RIBBON);
         boolean isWild = (cfg.grassType == DenseGrassConfig.GrassType.WILD_MEADOW);
-        float baseW = 0.115f * cfg.strandWidth * (isRibbon ? 1.18f : 1.00f);
+        float baseW = 0.115f * cfg.strandWidth * (isRibbon ? 1.48f : 1.00f);
         float leanFactor = isWild ? 0.13f : 0.05f;
 
-        float windAngle = 0.62f + MathHelper.sin(t * 0.06f) * 0.28f;
+        float windAngle = 0.62f + MathHelper.sin(t * 0.04f) * 0.25f;
         float windDirX = MathHelper.cos(windAngle);
         float windDirZ = MathHelper.sin(windAngle);
         float perpWindX = -windDirZ;
         float perpWindZ = windDirX;
 
-        float windStrength = (cfg.breezeForce / 430.0f) * rainMult;
-        float noiseScale = 0.085f - (cfg.waveLength / 1000.0f) * 0.048f;
-        float scrollSpeed = 0.42f + (cfg.breezeForce / 1000.0f) * 0.35f;
-        float flutterAmp = (0.045f + (cfg.tipFlutter / 1000.0f) * 0.22f) * rainMult;
+        // سرعة هادئة وموجات ضيقة بحيث تتحرك كل بقعة في وقت مختلف تماماً مثل الفيديو الثاني!
+        float windStrength = (cfg.breezeForce / 360.0f) * rainMult;
+        float noiseScale = 0.19f - (cfg.waveLength / 1000.0f) * 0.11f;
+        float scrollSpeed = 0.28f + (cfg.breezeForce / 1000.0f) * 0.22f;
+        float flutterAmp = (0.04f + (cfg.tipFlutter / 1000.0f) * 0.24f) * rainMult;
 
         List<Entity> nearbyEntities = cfg.physicsEnabled ? client.world.getOtherEntities(null,
             new Box(cam.x - 16, cam.y - 6, cam.z - 16, cam.x + 16, cam.y + 6, cam.z + 16)) : List.of();
@@ -529,20 +525,25 @@ public class DenseGrassClient implements ClientModInitializer {
             float baseLeanX = cosA * cleanLean;
             float baseLeanZ = sinA * cleanLean;
 
-            float sampleX = (wx - windDirX * t * scrollSpeed * 12.0f) * noiseScale;
-            float sampleZ = (wz - windDirZ * t * scrollSpeed * 12.0f) * noiseScale;
+            // هبات رياح موضعية تسافر ببطء (بقع تتحرك وبقع هادئة في نفس اللحظة مثل الفيديو 2)
+            float sampleX = (wx - windDirX * t * scrollSpeed * 9.0f) * noiseScale;
+            float sampleZ = (wz - windDirZ * t * scrollSpeed * 9.0f) * noiseScale;
             float gustMacro = valueNoise(sampleX, sampleZ);
-            float gustDetail = valueNoise(sampleX * 2.35f + 11.4f, sampleZ * 2.35f - 7.8f);
-            float gustField = (gustMacro * 0.72f + gustDetail * 0.28f);
+            float gustLocal = valueNoise(sampleX * 2.1f + 13.7f, sampleZ * 2.1f - 8.3f);
+            float rawGust = gustMacro * 0.65f + gustLocal * 0.35f;
 
-            float gustEnvelope = 0.15f + (gustField * gustField * 1.45f);
+            // عتبة سكون (Dead-zone): البقع التي تقل فيها الهبة عن 0.42 تبقى هادئة تماماً بينما تتمايل البقع الأخرى!
+            float activeGust = Math.max(0.0f, (rawGust - 0.32f) * 1.65f);
+            float gustEnvelope = 0.06f + (activeGust * activeGust * 1.45f);
 
-            float flex = MathHelper.clamp((float) Math.pow(h, 1.25f) * 0.85f, 0.22f, 2.35f);
+            float flex = MathHelper.clamp((float) Math.pow(h, 1.20f) * 0.85f, 0.20f, 2.40f);
             float forwardBend = gustEnvelope * windStrength * flex;
 
-            float phase = t * (2.2f + bHash * 0.65f) - (wx * windDirX + wz * windDirZ) * 0.28f + bHash * 6.283185f;
-            float orbitalAlong = MathHelper.sin(phase) * flutterAmp * flex * 0.75f;
-            float orbitalCross = MathHelper.cos(phase * 0.85f + bHash * 2.1f) * flutterAmp * flex * 0.90f;
+            // فرق طور فردي كبير لكل شعيرة (bHash * 18.0f) لمنع الحركة الجماعية الموحدة!
+            float phase = t * (1.35f + bHash * 0.75f) - (wx * windDirX + wz * windDirZ) * 0.45f + bHash * 18.84f;
+            float localAmp = flutterAmp * (0.35f + activeGust * 0.85f) * flex;
+            float orbitalAlong = MathHelper.sin(phase) * localAmp * 0.75f;
+            float orbitalCross = MathHelper.cos(phase * 0.82f + bHash * 5.2f) * localAmp * 0.90f;
 
             float totalAlong = forwardBend + orbitalAlong;
             float tipX = baseLeanX + (windDirX * totalAlong) + (perpWindX * orbitalCross);
@@ -620,23 +621,24 @@ public class DenseGrassClient implements ClientModInitializer {
             float g0 = B_G0[i];
             float b0 = B_B0[i];
 
-            float waveSheen = Math.max(0.0f, gustField - 0.52f) * 0.16f;
+            float waveSheen = Math.max(0.0f, activeGust - 0.35f) * 0.14f;
             float rTop = MathHelper.clamp(B_RTOP[i] + waveSheen * 0.90f, 0.0f, 1.0f);
             float gTop = MathHelper.clamp(B_GTOP[i] + waveSheen * 1.05f, 0.0f, 1.0f);
             float bTop = MathHelper.clamp(B_BTOP[i] + waveSheen * 0.30f, 0.0f, 1.0f);
 
             if (isRibbon) {
                 int pat = B_PAT[i];
+                // تباين بكسلي واضح بين الطبقات الـ 4 تماماً مثل Banded Ribbon في الفيديو 2
                 float[] bandMult = (pat == 0)
-                    ? new float[]{0.94f, 1.00f, 1.06f, 1.12f}
+                    ? new float[]{0.86f, 1.06f, 0.92f, 1.18f}
                     : ((pat == 1)
-                        ? new float[]{0.96f, 1.05f, 0.97f, 1.10f}
-                        : new float[]{0.92f, 0.99f, 1.10f, 1.03f});
+                        ? new float[]{0.92f, 0.84f, 1.12f, 1.02f}
+                        : new float[]{0.88f, 1.04f, 1.16f, 0.94f});
 
                 float prevX = rx, prevY = ry, prevZ = rz;
-                float rRibbon = MathHelper.lerp(0.35f, r0, rTop);
-                float gRibbon = MathHelper.lerp(0.35f, g0, gTop);
-                float bRibbon = MathHelper.lerp(0.35f, b0, bTop);
+                float rRibbon = MathHelper.lerp(0.42f, r0, rTop);
+                float gRibbon = MathHelper.lerp(0.42f, g0, gTop);
+                float bRibbon = MathHelper.lerp(0.42f, b0, bTop);
 
                 for (int s = 1; s != 5; s++) {
                     float frac = s * 0.25f;
