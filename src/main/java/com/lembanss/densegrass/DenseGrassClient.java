@@ -25,7 +25,7 @@ import java.util.List;
 
 public class DenseGrassClient implements ClientModInitializer {
 
-    private static final int MAX_BLADES = 260000;
+    private static final int MAX_BLADES = 140000;
     private static int activeBlades = 0;
 
     private static final float[] B_X = new float[MAX_BLADES];
