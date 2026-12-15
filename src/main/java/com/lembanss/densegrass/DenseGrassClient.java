@@ -460,6 +460,8 @@ public class DenseGrassClient implements ClientModInitializer {
         float baseW = 0.115f * cfg.strandWidth * (isRibbon ? 1.48f : 1.00f);
         float leanFactor = isWild ? 0.13f : 0.05f;
 
+        float densityRatio = MathHelper.clamp((cfg.strandsPerBlock - 24.0f) / 140.0f, 0.0f, 1.50f);
+
         float windAngle = 0.65f + MathHelper.sin(t * 0.025f) * 0.14f;
         float windDirX = MathHelper.cos(windAngle);
         float windDirZ = MathHelper.sin(windAngle);
@@ -526,7 +528,6 @@ public class DenseGrassClient implements ClientModInitializer {
             float along = wx * windDirX + wz * windDirZ;
             float cross = -wx * windDirZ + wz * windDirX;
 
-            // تعدد أشكال الموجات في السهل (موجات متعرجة + مقوسة + مستقيمة رفيعة تتداخل ولا تتكرر أبداً!)
             float shapeSelector = valueNoise(wx * 0.06f + t * 0.12f, wz * 0.06f - t * 0.09f);
             float warpA = MathHelper.sin(along * 0.16f + t * 0.42f) * 1.55f;
             float warpB = MathHelper.cos(cross * 0.28f - t * 0.35f) * 2.10f;
@@ -551,8 +552,20 @@ public class DenseGrassClient implements ClientModInitializer {
             float orbitalAlong = MathHelper.sin(phase) * localFlutter * 0.60f;
             float orbitalCross = MathHelper.cos(phase * 0.88f + bHash * 4.1f) * localFlutter * 0.75f;
 
-            float totalAlong = forwardBend + orbitalAlong;
-            float totalCross = streamCurve + orbitalCross;
+            float collideAlong = 0.0f;
+            float collideCross = 0.0f;
+            if (densityRatio > 0.05f) {
+                float slapRaw = MathHelper.sin(t * (3.6f + bHash * 2.8f) + (wx * 6.7f - wz * 5.9f) + bHash * 9.42f);
+                float slapImpact = slapRaw * slapRaw * slapRaw;
+                float collisionEnergy = densityRatio * (0.18f + streakIntensity * 1.10f) * flex * 0.24f;
+                float crowdPush = (bHash - 0.5f) * densityRatio * 0.14f * flex;
+
+                collideAlong = (slapImpact * collisionEnergy * 0.55f) + (cosA * crowdPush);
+                collideCross = (slapImpact * collisionEnergy * 1.15f) + (sinA * crowdPush);
+            }
+
+            float totalAlong = forwardBend + orbitalAlong + collideAlong;
+            float totalCross = streamCurve + orbitalCross + collideCross;
 
             float tipX = baseLeanX + (windDirX * totalAlong) + (perpWindX * totalCross);
             float tipZ = baseLeanZ + (windDirZ * totalAlong) + (perpWindZ * totalCross);
@@ -625,7 +638,6 @@ public class DenseGrassClient implements ClientModInitializer {
             float bendSq = tipX * tipX + tipZ * tipZ;
             float droop = Math.min(h * 0.56f, bendSq * 0.42f);
 
-            // تنوع شكل كل شعيرة (S-Curve متعرج في مناطق، وقوس U مرن في مناطق أخرى)
             float sWavePhase = t * 2.35f - along * 0.48f + bHash * 6.283185f;
             float sWaveAmp = MathHelper.sin(sWavePhase) * Math.min(0.19f, h * 0.12f) * (0.35f + streakIntensity * 0.90f) * shapeSelector;
             float sDirX = windDirX * 0.70f + perpWindX * 0.45f;
@@ -793,10 +805,11 @@ public class DenseGrassClient implements ClientModInitializer {
             pBuf.vertex(matrix, rx - ux, ry - vy + s, rz - uz).texture(0.0f, 1.0f).color(p.r, p.g, p.b, alpha);
             pBuf.vertex(matrix, rx + ux, ry - vy - s, rz + uz).texture(1.0f, 1.0f).color(p.r, p.g, p.b, alpha);
             pBuf.vertex(matrix, rx + ux, ry + vy - s, rz + uz).texture(1.0f, 0.0f).color(p.r, p.g, p.b, alpha);
-pBuf.vertex(matrix, rx - ux, ry + vy + s, rz - uz).texture(0.0f, 0.0f).color(p.r, p.g, p.b, alpha);
-}
-BuiltBuffer pBuilt = pBuf.endNullable();
-if (pBuilt != null) {
+            pBuf.vertex(matrix, rx - ux, ry + vy + s, rz - uz).texture(0.0f, 0.0f).color(p.r, p.g, p.b, alpha);
+        }
+
+        BuiltBuffer pBuilt = pBuf.endNullable();
+        if (pBuilt != null) {
 BufferRenderer.drawWithGlobalProgram(pBuilt);
 }
 RenderSystem.disableBlend();
