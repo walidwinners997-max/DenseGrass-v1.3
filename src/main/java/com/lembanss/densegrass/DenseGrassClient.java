@@ -279,7 +279,6 @@ public class DenseGrassClient implements ClientModInitializer {
                                 float bHash = hash2D((int) (wx * 71.0f + k * 13), (int) (wz * 71.0f - k * 17));
                                 float shadeHash = hash2D((int) (wx * 113.0f - k * 23), (int) (wz * 113.0f + k * 29));
 
-                                // FBM متعدد الطبقات: يضمن بقاء العشب القزم ممتلئاً ومكثفاً (لا يختفي أبداً!) وبجانبه خصلات طويلة
                                 float patchNoise = fbmHeight(wx, wz);
                                 float tuftSpike = (bHash > 0.72f) ? ((bHash - 0.72f) * 2.4f) : 0.0f;
                                 float combinedVar = MathHelper.clamp((patchNoise * 0.75f) + (bHash * 0.25f) + tuftSpike, 0.0f, 1.0f);
@@ -467,7 +466,6 @@ public class DenseGrassClient implements ClientModInitializer {
         float baseW = 0.115f * cfg.strandWidth * (isRibbon ? 1.18f : 1.00f);
         float leanFactor = isWild ? 0.13f : 0.05f;
 
-        // متغيرات حركة Grassier Grass المرجعية (2D Scrolling Wind Gusts + Orbital Sway)
         float windAngle = 0.62f + MathHelper.sin(t * 0.06f) * 0.28f;
         float windDirX = MathHelper.cos(windAngle);
         float windDirZ = MathHelper.sin(windAngle);
@@ -490,7 +488,6 @@ public class DenseGrassClient implements ClientModInitializer {
         long durMs = Math.max(100L, (long) (cfg.recoveryTimeSec * 1000.0f));
         float pushMult = (cfg.trampleForce / 1000.0f) * 1.75f;
 
-        // قوس الانحناء التربيعي المرجعي لـ Grassier Grass (جذر ثابت + تقوس مرن للأعلى)
         float[] jointCurve = {0.0625f, 0.25f, 0.5625f, 1.00f};
         BlockPos.Mutable wallPos = new BlockPos.Mutable();
 
@@ -532,21 +529,17 @@ public class DenseGrassClient implements ClientModInitializer {
             float baseLeanX = cosA * cleanLean;
             float baseLeanZ = sinA * cleanLean;
 
-            // 1. أخذ عينة من خريطة ضوضاء 2D متحركة في اتجاه الريح (تماماً مثل noise.png في Grassier Grass)
             float sampleX = (wx - windDirX * t * scrollSpeed * 12.0f) * noiseScale;
             float sampleZ = (wz - windDirZ * t * scrollSpeed * 12.0f) * noiseScale;
             float gustMacro = valueNoise(sampleX, sampleZ);
             float gustDetail = valueNoise(sampleX * 2.35f + 11.4f, sampleZ * 2.35f - 7.8f);
             float gustField = (gustMacro * 0.72f + gustDetail * 0.28f);
 
-            // تحويل الضوضاء إلى موجة هبات عضوية (0.15 في الهدوء -> 1.35 في ذروة الهبة)
             float gustEnvelope = 0.15f + (gustField * gustField * 1.45f);
 
-            // 2. مرونة الشعيرة حسب طولها (القصير صلب وناعم، والطويل ينحني بعمق)
             float flex = MathHelper.clamp((float) Math.pow(h, 1.25f) * 0.85f, 0.22f, 2.35f);
             float forwardBend = gustEnvelope * windStrength * flex;
 
-            // 3. الحركة البيضاوية للقمة (Orbital Sway: تذبذب أمامي + تمايل جانبي بفرق طور 90 درجة)
             float phase = t * (2.2f + bHash * 0.65f) - (wx * windDirX + wz * windDirZ) * 0.28f + bHash * 6.283185f;
             float orbitalAlong = MathHelper.sin(phase) * flutterAmp * flex * 0.75f;
             float orbitalCross = MathHelper.cos(phase * 0.85f + bHash * 2.1f) * flutterAmp * flex * 0.90f;
@@ -627,8 +620,7 @@ public class DenseGrassClient implements ClientModInitializer {
             float g0 = B_G0[i];
             float b0 = B_B0[i];
 
-            // لمعان ناعم يتبع موجة الرياح الذهبية (Gust Sheen) مثل Grassier Grass
-            float waveSheen = Math.max(0.0f, primaryGust - 0.55f) * 0.16f;
+            float waveSheen = Math.max(0.0f, gustField - 0.52f) * 0.16f;
             float rTop = MathHelper.clamp(B_RTOP[i] + waveSheen * 0.90f, 0.0f, 1.0f);
             float gTop = MathHelper.clamp(B_GTOP[i] + waveSheen * 1.05f, 0.0f, 1.0f);
             float bTop = MathHelper.clamp(B_BTOP[i] + waveSheen * 0.30f, 0.0f, 1.0f);
@@ -669,9 +661,9 @@ public class DenseGrassClient implements ClientModInitializer {
                     prevX = curX; prevY = curY; prevZ = curZ;
                 }
             } else if (distSq > 484.0f) {
-                float midX = rx + tipX * 0.30f;
-                float midY = ry + h * 0.50f - droop * 0.30f;
-                float midZ = rz + tipZ * 0.30f;
+                float midX = rx + tipX * 0.25f;
+                float midY = ry + h * 0.50f - droop * 0.25f;
+                float midZ = rz + tipZ * 0.25f;
                 float midSX = sX * 0.50f;
                 float midSZ = sZ * 0.50f;
 
