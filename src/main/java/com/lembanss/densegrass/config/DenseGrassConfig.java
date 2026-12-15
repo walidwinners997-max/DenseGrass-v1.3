@@ -21,33 +21,33 @@ public class DenseGrassConfig {
     public GrassType grassType = GrassType.SILK_BLADE;
 
     // 1. Blades & Field
-    public int strandsPerBlock = 68;
-    public float meadowSparsity = 0.06f;
-    public float strandHeight = 0.90f;
-    public float heightVariance = 1.35f;
-    public float strandWidth = 1.05f;
+    public int strandsPerBlock = 72;
+    public float meadowSparsity = 0.04f;
+    public float strandHeight = 0.85f;
+    public float heightVariance = 1.65f;
+    public float strandWidth = 1.15f;
     public int viewRadiusBlocks = 56;
-    public float breezeSpeedCap = 1.15f;
-    public boolean replaceVanillaGrass = false;
+    public float breezeSpeedCap = 0.75f;
+    public boolean replaceVanillaGrass = true;
 
     // 2. Color & Shading
     public float fieldBrightness = 0.96f;
-    public int leafHueShiftDeg = 7;
+    public int leafHueShiftDeg = 8;
     public float rootTintMult = 0.85f;
     public float tipGlowMult = 1.12f;
     public float gradientCurve = 1.35f;
     public boolean shaderShadowSync = false;
 
     // 3. Breeze & Physics
-    public int breezeForce = 400;
-    public int waveLength = 600;
-    public int tipFlutter = 280;
+    public int breezeForce = 420;
+    public int waveLength = 520;
+    public int tipFlutter = 240;
     public boolean physicsEnabled = true;
     public int trampleForce = 850;
     public float recoveryTimeSec = 4.0f;
     public boolean windParticles = true;
-    public int particleRate = 220;
-    public int maxParticles = 50;
+    public int particleRate = 250;
+    public int maxParticles = 60;
 
     public static DenseGrassConfig get() {
         if (INSTANCE == null) {
@@ -59,29 +59,29 @@ public class DenseGrassConfig {
     public void resetDefaults() {
         this.enabled = true;
         this.grassType = GrassType.SILK_BLADE;
-        this.strandsPerBlock = 68;
-        this.meadowSparsity = 0.06f;
-        this.strandHeight = 0.90f;
-        this.heightVariance = 1.35f;
-        this.strandWidth = 1.05f;
+        this.strandsPerBlock = 72;
+        this.meadowSparsity = 0.04f;
+        this.strandHeight = 0.85f;
+        this.heightVariance = 1.65f;
+        this.strandWidth = 1.15f;
         this.viewRadiusBlocks = 56;
-        this.breezeSpeedCap = 1.15f;
-        this.replaceVanillaGrass = false;
+        this.breezeSpeedCap = 0.75f;
+        this.replaceVanillaGrass = true;
         this.fieldBrightness = 0.96f;
-        this.leafHueShiftDeg = 7;
+        this.leafHueShiftDeg = 8;
         this.rootTintMult = 0.85f;
         this.tipGlowMult = 1.12f;
         this.gradientCurve = 1.35f;
         this.shaderShadowSync = false;
-        this.breezeForce = 400;
-        this.waveLength = 600;
-        this.tipFlutter = 280;
+        this.breezeForce = 420;
+        this.waveLength = 520;
+        this.tipFlutter = 240;
         this.physicsEnabled = true;
         this.trampleForce = 850;
         this.recoveryTimeSec = 4.0f;
         this.windParticles = true;
-        this.particleRate = 220;
-        this.maxParticles = 50;
+        this.particleRate = 250;
+        this.maxParticles = 60;
     }
 
     public void applyPreset(int mode) {
@@ -93,11 +93,11 @@ public class DenseGrassConfig {
             this.maxParticles = 20;
         } else if (mode == 2) {
             this.viewRadiusBlocks = 72;
-            this.strandsPerBlock = 120;
-            this.strandHeight = 1.15f;
-            this.heightVariance = 1.65f;
-            this.particleRate = 420;
-            this.maxParticles = 110;
+            this.strandsPerBlock = 130;
+            this.strandHeight = 1.10f;
+            this.heightVariance = 2.10f;
+            this.particleRate = 450;
+            this.maxParticles = 120;
         }
     }
 
@@ -109,7 +109,7 @@ public class DenseGrassConfig {
                 DenseGrassConfig cfg = GSON.fromJson(json, DenseGrassConfig.class);
                 if (cfg != null) {
                     if (cfg.grassType == null) cfg.grassType = GrassType.SILK_BLADE;
-                    if (cfg.maxParticles <= 0 && cfg.windParticles) cfg.maxParticles = 50;
+                    if (cfg.maxParticles <= 0 && cfg.windParticles) cfg.maxParticles = 60;
                     return cfg;
                 }
             }
