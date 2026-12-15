@@ -76,6 +76,7 @@ public class DenseGrassConfigScreen extends Screen {
                     cfg.enabled = !cfg.enabled;
                     b.setMessage(Text.literal("DenseGrass Mod: " + (cfg.enabled ? "§aON" : "§cOFF")));
                 }).dimensions(col2, y, 160, 18).build());
+
         } else if (activeTab == 1) {
             this.addDrawableChild(new FloatSlider(col1, y, 160, 18, "Field Brightness", "x", 0.30f, 1.80f, cfg.fieldBrightness, v -> cfg.fieldBrightness = v));
             this.addDrawableChild(new IntSlider(col2, y, 160, 18, "Leaf Hue Shift", " deg", 0, 35, cfg.leafHueShiftDeg, v -> cfg.leafHueShiftDeg = v));
@@ -117,6 +118,9 @@ public class DenseGrassConfigScreen extends Screen {
                     b.setMessage(Text.literal("Drifting Leaves: " + (cfg.windParticles ? "§aON" : "§cOFF")));
                 }).dimensions(col1, y, 160, 18).build());
             this.addDrawableChild(new IntSlider(col2, y, 160, 18, "Leaf Spawn Rate", "", 0, 1000, cfg.particleRate, v -> cfg.particleRate = v));
+            y += step;
+
+            this.addDrawableChild(new IntSlider(col1, y, 330, 18, "Max Leaf Particles", "", 0, 120, cfg.maxParticles, v -> cfg.maxParticles = v));
         }
 
         int preY = this.height - 44;
@@ -158,9 +162,9 @@ public class DenseGrassConfigScreen extends Screen {
         if (cfg.grassType == DenseGrassConfig.GrassType.WILD_MEADOW) return "Wild Meadow";
         return "Silk Tapered";
     }
+
     @Override
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
-        // لوحة زجاجية شفافة في الوسط فقط وتترك جوانب الشاشة مفتوحة لرؤية التعديلات مباشرة!
         int panelLeft = this.width / 2 - 175;
         int panelRight = this.width / 2 + 175;
         context.fill(panelLeft, 4, panelRight, this.height - 4, 0x660B140B);
@@ -238,3 +242,4 @@ public class DenseGrassConfigScreen extends Screen {
         }
     }
 }
+
