@@ -69,6 +69,7 @@ public class DenseGrassClient implements ClientModInitializer {
 
         return MathHelper.lerp(uz, MathHelper.lerp(ux, a, b), MathHelper.lerp(ux, c, d));
     }
+
     private static class TrailNode {
         final float x, y, z, dirX, dirZ;
         final long timeMs;
@@ -145,6 +146,7 @@ public class DenseGrassClient implements ClientModInitializer {
         h = h * 31 + (cfg.grassType != null ? cfg.grassType.ordinal() : 0);
         return h;
     }
+
     private void rebuildBladeField(MinecraftClient client, DenseGrassConfig cfg) {
         int idx = 0;
         BlockPos pPos = client.player.getBlockPos();
@@ -190,6 +192,7 @@ public class DenseGrassClient implements ClientModInitializer {
                 float sparseField = valueNoise(wx * 0.14f + 41.0f, wz * 0.14f - 19.0f);
                 if (sparsity > sparseField) continue;
             }
+
             for (int y = maxY; y != minY - 1; y--) {
                 mPos.set(bx, y, bz);
                 BlockState state = client.world.getBlockState(mPos);
@@ -278,6 +281,7 @@ public class DenseGrassClient implements ClientModInitializer {
         }
         activeBlades = idx;
     }
+
     private void updateTrails(MinecraftClient client, DenseGrassConfig cfg) {
         long now = System.currentTimeMillis();
         long maxAgeMs = (long) (cfg.recoveryTimeSec * 1000.0f);
@@ -351,6 +355,7 @@ public class DenseGrassClient implements ClientModInitializer {
 
         BlockPos.Mutable wallPos = new BlockPos.Mutable();
         BufferBuilder buf = null;
+
         for (int i = 0; i != activeBlades; i++) {
             float wx = B_X[i];
             float wy = B_Y[i];
@@ -402,6 +407,7 @@ public class DenseGrassClient implements ClientModInitializer {
             float cleanLean = leanFactor * h;
             float tipX = cosA * cleanLean + (waveX * streamPush) + tipFlutterX;
             float tipZ = sinA * cleanLean + (waveZ * streamPush) + tipFlutterZ;
+
             if (cfg.physicsEnabled && 225.0f > distSq) {
                 for (int e = 0; e != allEntities.size(); e++) {
                     Entity ent = allEntities.get(e);
@@ -457,6 +463,7 @@ public class DenseGrassClient implements ClientModInitializer {
                 RenderSystem.setShader(GameRenderer::getPositionColorProgram);
                 buf = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
             }
+
             float rx = wx - camX;
             float ry = wy - camY;
             float rz = wz - camZ;
@@ -494,9 +501,9 @@ public class DenseGrassClient implements ClientModInitializer {
                 float y3 = ry + h - droop;
                 float z3 = rz + tipZ;
 
-                float w1 = isRibbon ? 1.0f : 0.68f;
-                float w2 = isRibbon ? 1.0f : 0.34f;
-                float w3 = isRibbon ? 1.0f : 0.04f;
+                float bw1 = isRibbon ? 1.0f : 0.68f;
+                float bw2 = isRibbon ? 1.0f : 0.34f;
+                float bw3 = isRibbon ? 1.0f : 0.04f;
 
                 float c1R = MathHelper.lerp(0.33f, r0, rTop);
                 float c1G = MathHelper.lerp(0.33f, g0, gTop);
@@ -518,18 +525,18 @@ public class DenseGrassClient implements ClientModInitializer {
 
                 buf.vertex(baseMatrix, rx - sX, ry, rz - sZ).color(r0, g0, b0, 1.0f);
                 buf.vertex(baseMatrix, rx + sX, ry, rz + sZ).color(r0, g0, b0, 1.0f);
-                buf.vertex(baseMatrix, x1 + sX * w1, y1, z1 + sZ * w1).color(c1R, c1G, c1B, 1.0f);
-                buf.vertex(baseMatrix, x1 - sX * w1, y1, z1 - sZ * w1).color(c1R, c1G, c1B, 1.0f);
+                buf.vertex(baseMatrix, x1 + sX * bw1, y1, z1 + sZ * bw1).color(c1R, c1G, c1B, 1.0f);
+                buf.vertex(baseMatrix, x1 - sX * bw1, y1, z1 - sZ * bw1).color(c1R, c1G, c1B, 1.0f);
 
-                buf.vertex(baseMatrix, x1 - sX * w1, y1, z1 - sZ * w1).color(c1R, c1G, c1B, 1.0f);
-                buf.vertex(baseMatrix, x1 + sX * w1, y1, z1 + sZ * w1).color(c1R, c1G, c1B, 1.0f);
-                buf.vertex(baseMatrix, x2 + sX * w2, y2, z2 + sZ * w2).color(c2R, c2G, c2B, 1.0f);
-                buf.vertex(baseMatrix, x2 - sX * w2, y2, z2 - sZ * w2).color(c2R, c2G, c2B, 1.0f);
+                buf.vertex(baseMatrix, x1 - sX * bw1, y1, z1 - sZ * bw1).color(c1R, c1G, c1B, 1.0f);
+                buf.vertex(baseMatrix, x1 + sX * bw1, y1, z1 + sZ * bw1).color(c1R, c1G, c1B, 1.0f);
+                buf.vertex(baseMatrix, x2 + sX * bw2, y2, z2 + sZ * bw2).color(c2R, c2G, c2B, 1.0f);
+                buf.vertex(baseMatrix, x2 - sX * bw2, y2, z2 - sZ * bw2).color(c2R, c2G, c2B, 1.0f);
 
-                buf.vertex(baseMatrix, x2 - sX * w2, y2, z2 - sZ * w2).color(c2R, c2G, c2B, 1.0f);
-                buf.vertex(baseMatrix, x2 + sX * w2, y2, z2 + sZ * w2).color(c2R, c2G, c2B, 1.0f);
-                buf.vertex(baseMatrix, x3 + sX * w3, y3, z3 + sZ * w3).color(rTop, gTop, bTop, 1.0f);
-                buf.vertex(baseMatrix, x3 - sX * w3, y3, z3 - sZ * w3).color(rTop, gTop, bTop, 1.0f);
+                buf.vertex(baseMatrix, x2 - sX * bw2, y2, z2 - sZ * bw2).color(c2R, c2G, c2B, 1.0f);
+                buf.vertex(baseMatrix, x2 + sX * bw2, y2, z2 + sZ * bw2).color(c2R, c2G, c2B, 1.0f);
+                buf.vertex(baseMatrix, x3 + sX * bw3, y3, z3 + sZ * bw3).color(rTop, gTop, bTop, 1.0f);
+                buf.vertex(baseMatrix, x3 - sX * bw3, y3, z3 - sZ * bw3).color(rTop, gTop, bTop, 1.0f);
             }
         }
 
@@ -542,3 +549,4 @@ public class DenseGrassClient implements ClientModInitializer {
         }
     }
 }
+
