@@ -48,7 +48,7 @@ public class DenseGrassConfigScreen extends Screen {
             y += step;
 
             this.addDrawableChild(new FloatSlider(col1, y, 160, 18, "Strand Height", "", 0.15f, 3.50f, cfg.strandHeight, v -> cfg.strandHeight = v));
-            this.addDrawableChild(new FloatSlider(col2, y, 160, 18, "Height Variation", "%", 0.00f, 100.00f, cfg.heightVariance * 33.33f, v -> cfg.heightVariance = v / 33.33f));
+            this.addDrawableChild(new FloatSlider(col2, y, 160, 18, "Height Variation", "x", 1.00f, 5.00f, cfg.heightVariance, v -> cfg.heightVariance = v));
             y += step;
 
             this.addDrawableChild(new FloatSlider(col1, y, 160, 18, "Strand Width", "x", 0.20f, 3.50f, cfg.strandWidth, v -> cfg.strandWidth = v));
@@ -108,25 +108,8 @@ public class DenseGrassConfigScreen extends Screen {
 
             this.addDrawableChild(new IntSlider(col1, y, 160, 18, "Trample Push", "", 0, 1000, cfg.trampleForce, v -> cfg.trampleForce = v));
             this.addDrawableChild(new FloatSlider(col2, y, 160, 18, "Recovery Time", "s", 0.50f, 10.00f, cfg.recoveryTimeSec, v -> cfg.recoveryTimeSec = v));
-            y += step;
-
-            this.addDrawableChild(ButtonWidget.builder(
-                Text.literal("Drifting Leaves: " + (cfg.windParticles ? "§aON" : "§cOFF")),
-                b -> {
-                    cfg.windParticles = !cfg.windParticles;
-                    b.setMessage(Text.literal("Drifting Leaves: " + (cfg.windParticles ? "§aON" : "§cOFF")));
-                }).dimensions(col1, y, 160, 18).build());
-            this.addDrawableChild(new IntSlider(col2, y, 160, 18, "Leaf Spawn Rate", "", 0, 1000, cfg.particleRate, v -> cfg.particleRate = v));
-            y += step;
-
-            this.addDrawableChild(new IntSlider(col1, y, 160, 18, "Max Leaf Particles", "", 0, 250, cfg.maxParticles, v -> cfg.maxParticles = v));
-            this.addDrawableChild(ButtonWidget.builder(
-                Text.literal("Storm Uprooting: " + (cfg.stormUprooting ? "§aON" : "§cOFF")),
-                b -> {
-                    cfg.stormUprooting = !cfg.stormUprooting;
-                    b.setMessage(Text.literal("Storm Uprooting: " + (cfg.stormUprooting ? "§aON" : "§cOFF")));
-                }).dimensions(col2, y, 160, 18).build());
         }
+
         int preY = this.height - 44;
         this.addDrawableChild(ButtonWidget.builder(Text.literal("§bPerformance"), b -> {
             cfg.applyPreset(0);
@@ -145,7 +128,6 @@ public class DenseGrassConfigScreen extends Screen {
             cfg.save();
             switchTab(activeTab);
         }).dimensions(col1 + 224, preY, 106, 16).build());
-
         int btnY = this.height - 24;
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Reset Defaults"), b -> {
             cfg.resetDefaults();
