@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.color.world.BiomeColors;
 import net.minecraft.client.render.*;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
@@ -38,7 +39,6 @@ public class DenseGrassClient implements ClientModInitializer {
     private static final float[] B_R1 = new float[MAX_BLADES];
     private static final float[] B_G1 = new float[MAX_BLADES];
     private static final float[] B_B1 = new float[MAX_BLADES];
-
     private static int bladeCount = 0;
     private static int lastCenterX = Integer.MIN_VALUE;
     private static int lastCenterY = Integer.MIN_VALUE;
@@ -75,7 +75,6 @@ public class DenseGrassClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(this::onClientTick);
         WorldRenderEvents.AFTER_ENTITIES.register(this::onRenderWorld);
     }
-
     private void onClientTick(MinecraftClient client) {
         if (client.world == null || client.player == null || client.isPaused()) return;
         DenseGrassConfig cfg = DenseGrassConfig.get();
@@ -137,7 +136,6 @@ public class DenseGrassClient implements ClientModInitializer {
         prevStepX = x;
         prevStepZ = z;
     }
-
     private void buildGrassField(World world, int cx, int cy, int cz, DenseGrassConfig cfg) {
         bladeCount = 0;
         int radius = MathHelper.clamp(cfg.viewRadiusBlocks, 16, 96);
@@ -199,7 +197,6 @@ public class DenseGrassClient implements ClientModInitializer {
             }
         }
     }
-
     private int findGrassTop(World world, int bx, int cy, int bz) {
         for (int dy = 6; dy >= -8; dy--) {
             int y = cy + dy;
@@ -219,7 +216,7 @@ public class DenseGrassClient implements ClientModInitializer {
 
     private void computeSilkColors(World world, int bx, int by, int bz, int idx, float hueVar, DenseGrassConfig cfg) {
         MUT_POS.set(bx, by, bz);
-        int grassCol = world.getColor(MUT_POS, (biome, x, z) -> biome.getGrassColorAt(x, z));
+        int grassCol = BiomeColors.getGrassColor(world, MUT_POS);
 
         float r = ((grassCol >> 16) & 0xFF) / 255.0f;
         float g = ((grassCol >> 8) & 0xFF) / 255.0f;
@@ -242,7 +239,6 @@ public class DenseGrassClient implements ClientModInitializer {
         B_G1[idx] = MathHelper.clamp(g * tipM * 1.14f, 0.0f, 1.0f);
         B_B1[idx] = MathHelper.clamp(b * tipM * 0.94f, 0.0f, 1.0f);
     }
-
     private void onRenderWorld(WorldRenderContext context) {
         if (bladeCount == 0 || context.world() == null || context.camera() == null) return;
         DenseGrassConfig cfg = DenseGrassConfig.get();
@@ -365,7 +361,6 @@ public class DenseGrassClient implements ClientModInitializer {
         RenderSystem.enableCull();
         matrices.pop();
     }
-
     private static long hashConfig(DenseGrassConfig cfg) {
         long h = 1469598103934665603L;
         h = (h ^ cfg.strandsPerBlock) * 1099511628211L;
@@ -402,4 +397,3 @@ public class DenseGrassClient implements ClientModInitializer {
         return nextFloat(hashBlock(x, y, z), 99);
     }
 }
-
