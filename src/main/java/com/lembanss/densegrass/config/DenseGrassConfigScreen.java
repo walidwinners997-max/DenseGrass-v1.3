@@ -1,5 +1,6 @@
 package com.lembanss.densegrass.config;
 
+import com.lembanss.densegrass.DenseGrassClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -24,7 +25,6 @@ public class DenseGrassConfigScreen extends Screen {
         this.clearChildren();
         this.init();
     }
-
     @Override
     protected void init() {
         int col1 = this.width / 2 - 165;
@@ -54,11 +54,11 @@ public class DenseGrassConfigScreen extends Screen {
             this.addDrawableChild(new FloatSlider(col1, y, 160, 18, "Strand Width", "x", 0.20f, 3.50f, cfg.strandWidth, v -> cfg.strandWidth = v));
             this.addDrawableChild(new IntSlider(col2, y, 160, 18, "View Radius", " blocks", 16, 128, cfg.viewRadiusBlocks, v -> cfg.viewRadiusBlocks = v));
             y += step;
-
             this.addDrawableChild(new FloatSlider(col1, y, 160, 18, "Breeze Speed Cap", "x", 0.00f, 4.00f, cfg.breezeSpeedCap, v -> cfg.breezeSpeedCap = v));
             this.addDrawableChild(ButtonWidget.builder(Text.literal("Foliage Style: §e" + getStyleName()), b -> {
                 DenseGrassConfig.GrassType[] vals = DenseGrassConfig.GrassType.values();
                 cfg.grassType = vals[(cfg.grassType.ordinal() + 1) % vals.length];
+                DenseGrassClient.markDirty();
                 b.setMessage(Text.literal("Foliage Style: §e" + getStyleName()));
             }).dimensions(col2, y, 160, 18).build());
             y += step;
@@ -67,6 +67,7 @@ public class DenseGrassConfigScreen extends Screen {
                 Text.literal("Replace Vanilla Grass: " + (cfg.replaceVanillaGrass ? "§aON" : "§cOFF")),
                 b -> {
                     cfg.replaceVanillaGrass = !cfg.replaceVanillaGrass;
+                    DenseGrassClient.markDirty();
                     b.setMessage(Text.literal("Replace Vanilla Grass: " + (cfg.replaceVanillaGrass ? "§aON" : "§cOFF")));
                 }).dimensions(col1, y, 160, 18).build());
 
@@ -74,6 +75,7 @@ public class DenseGrassConfigScreen extends Screen {
                 Text.literal("DenseGrass Mod: " + (cfg.enabled ? "§aON" : "§cOFF")),
                 b -> {
                     cfg.enabled = !cfg.enabled;
+                    DenseGrassClient.markDirty();
                     b.setMessage(Text.literal("DenseGrass Mod: " + (cfg.enabled ? "§aON" : "§cOFF")));
                 }).dimensions(col2, y, 160, 18).build());
         } else if (activeTab == 1) {
@@ -90,9 +92,11 @@ public class DenseGrassConfigScreen extends Screen {
                 Text.literal("Shader Shadow Sync: " + (cfg.shaderShadowSync ? "§aON" : "§cOFF")),
                 b -> {
                     cfg.shaderShadowSync = !cfg.shaderShadowSync;
+                    DenseGrassClient.markDirty();
                     b.setMessage(Text.literal("Shader Shadow Sync: " + (cfg.shaderShadowSync ? "§aON" : "§cOFF")));
                 }).dimensions(col2, y, 160, 18).build());
-        } else if (activeTab == 2) {
+        }
+        else if (activeTab == 2) {
             this.addDrawableChild(new IntSlider(col1, y, 160, 18, "Breeze Force", "", 0, 1000, cfg.breezeForce, v -> cfg.breezeForce = v));
             this.addDrawableChild(new IntSlider(col2, y, 160, 18, "Wave Length", "", 0, 1000, cfg.waveLength, v -> cfg.waveLength = v));
             y += step;
@@ -102,6 +106,7 @@ public class DenseGrassConfigScreen extends Screen {
                 Text.literal("Player Trampling: " + (cfg.physicsEnabled ? "§aON" : "§cOFF")),
                 b -> {
                     cfg.physicsEnabled = !cfg.physicsEnabled;
+                    DenseGrassClient.markDirty();
                     b.setMessage(Text.literal("Player Trampling: " + (cfg.physicsEnabled ? "§aON" : "§cOFF")));
                 }).dimensions(col2, y, 160, 18).build());
             y += step;
@@ -114,28 +119,33 @@ public class DenseGrassConfigScreen extends Screen {
         this.addDrawableChild(ButtonWidget.builder(Text.literal("§bPerformance"), b -> {
             cfg.applyPreset(0);
             cfg.save();
+            DenseGrassClient.markDirty();
             switchTab(activeTab);
         }).dimensions(col1, preY, 106, 16).build());
 
         this.addDrawableChild(ButtonWidget.builder(Text.literal("§aBalanced"), b -> {
             cfg.applyPreset(1);
             cfg.save();
+            DenseGrassClient.markDirty();
             switchTab(activeTab);
         }).dimensions(col1 + 112, preY, 106, 16).build());
-
         this.addDrawableChild(ButtonWidget.builder(Text.literal("§dUltra Lush"), b -> {
             cfg.applyPreset(2);
             cfg.save();
+            DenseGrassClient.markDirty();
             switchTab(activeTab);
         }).dimensions(col1 + 224, preY, 106, 16).build());
+
         int btnY = this.height - 24;
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Reset Defaults"), b -> {
             cfg.resetDefaults();
             cfg.save();
+            DenseGrassClient.markDirty();
             switchTab(activeTab);
         }).dimensions(col1, btnY, 160, 18).build());
 
         this.addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, b -> {
+            DenseGrassClient.markDirty();
             cfg.save();
             if (this.client != null) {
                 this.client.setScreen(this.parent);
@@ -156,7 +166,6 @@ public class DenseGrassConfigScreen extends Screen {
         context.fill(panelLeft, 4, panelRight, this.height - 4, 0x660B140B);
         context.drawBorder(panelLeft, 4, 350, this.height - 8, 0xAA44CC44);
     }
-
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         this.renderBackground(context, mouseX, mouseY, delta);
@@ -166,6 +175,7 @@ public class DenseGrassConfigScreen extends Screen {
 
     @Override
     public void close() {
+        DenseGrassClient.markDirty();
         cfg.save();
         if (this.client != null) {
             this.client.setScreen(this.parent);
@@ -197,6 +207,7 @@ public class DenseGrassConfigScreen extends Screen {
         protected void applyValue() {
             int val = (int) Math.round(min + this.value * (max - min));
             onChange.accept(val);
+            DenseGrassClient.markDirty();
         }
     }
 
@@ -225,6 +236,7 @@ public class DenseGrassConfigScreen extends Screen {
         protected void applyValue() {
             float val = (float) (min + this.value * (max - min));
             onChange.accept(val);
+            DenseGrassClient.markDirty();
         }
     }
 }
