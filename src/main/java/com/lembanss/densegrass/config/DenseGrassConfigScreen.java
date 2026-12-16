@@ -48,7 +48,7 @@ public class DenseGrassConfigScreen extends Screen {
             y += step;
 
             this.addDrawableChild(new FloatSlider(col1, y, 160, 18, "Strand Height", "", 0.15f, 3.50f, cfg.strandHeight, v -> cfg.strandHeight = v));
-            this.addDrawableChild(new FloatSlider(col2, y, 160, 18, "Height Variation", "x", 1.00f, 5.00f, cfg.heightVariance, v -> cfg.heightVariance = v));
+            this.addDrawableChild(new FloatSlider(col2, y, 160, 18, "Height Variation", "x", 1.00f, 50.00f, cfg.heightVariance, v -> cfg.heightVariance = v));
             y += step;
 
             this.addDrawableChild(new FloatSlider(col1, y, 160, 18, "Strand Width", "x", 0.20f, 3.50f, cfg.strandWidth, v -> cfg.strandWidth = v));
