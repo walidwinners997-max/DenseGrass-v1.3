@@ -21,7 +21,7 @@ public class DenseGrassConfig {
     public GrassType grassType = GrassType.SILK_BLADE;
 
     // 1. Blades & Field
-    public int strandsPerBlock = 72;
+    public int strandsPerBlock = 68;
     public float meadowSparsity = 0.04f;
     public float strandHeight = 0.85f;
     public float heightVariance = 1.65f;
@@ -48,6 +48,7 @@ public class DenseGrassConfig {
     public boolean windParticles = true;
     public int particleRate = 250;
     public int maxParticles = 60;
+    public boolean stormUprooting = true;
 
     public static DenseGrassConfig get() {
         if (INSTANCE == null) {
@@ -59,7 +60,7 @@ public class DenseGrassConfig {
     public void resetDefaults() {
         this.enabled = true;
         this.grassType = GrassType.SILK_BLADE;
-        this.strandsPerBlock = 72;
+        this.strandsPerBlock = 68;
         this.meadowSparsity = 0.04f;
         this.strandHeight = 0.85f;
         this.heightVariance = 1.65f;
@@ -82,6 +83,7 @@ public class DenseGrassConfig {
         this.windParticles = true;
         this.particleRate = 250;
         this.maxParticles = 60;
+        this.stormUprooting = true;
     }
 
     public void applyPreset(int mode) {
