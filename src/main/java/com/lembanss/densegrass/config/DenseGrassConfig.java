@@ -21,13 +21,13 @@ public class DenseGrassConfig {
     public GrassType grassType = GrassType.SILK_BLADE;
 
     // 1. Blades & Field
-    public int strandsPerBlock = 68;
+    public int strandsPerBlock = 64;
     public float meadowSparsity = 0.04f;
-    public float strandHeight = 0.85f;
-    public float heightVariance = 1.65f;
+    public float strandHeight = 1.15f;
+    public float heightVariance = 1.60f;
     public float strandWidth = 1.15f;
-    public int viewRadiusBlocks = 56;
-    public float breezeSpeedCap = 0.75f;
+    public int viewRadiusBlocks = 40;
+    public float breezeSpeedCap = 0.85f;
     public boolean replaceVanillaGrass = true;
 
     // 2. Color & Shading
@@ -40,15 +40,11 @@ public class DenseGrassConfig {
 
     // 3. Breeze & Physics
     public int breezeForce = 420;
-    public int waveLength = 520;
+    public int waveLength = 540;
     public int tipFlutter = 240;
     public boolean physicsEnabled = true;
-    public int trampleForce = 850;
-    public float recoveryTimeSec = 4.0f;
-    public boolean windParticles = true;
-    public int particleRate = 250;
-    public int maxParticles = 60;
-    public boolean stormUprooting = true;
+    public int trampleForce = 900;
+    public float recoveryTimeSec = 4.5f;
 
     public static DenseGrassConfig get() {
         if (INSTANCE == null) {
@@ -60,13 +56,13 @@ public class DenseGrassConfig {
     public void resetDefaults() {
         this.enabled = true;
         this.grassType = GrassType.SILK_BLADE;
-        this.strandsPerBlock = 68;
+        this.strandsPerBlock = 64;
         this.meadowSparsity = 0.04f;
-        this.strandHeight = 0.85f;
-        this.heightVariance = 1.65f;
+        this.strandHeight = 1.15f;
+        this.heightVariance = 1.60f;
         this.strandWidth = 1.15f;
-        this.viewRadiusBlocks = 56;
-        this.breezeSpeedCap = 0.75f;
+        this.viewRadiusBlocks = 40;
+        this.breezeSpeedCap = 0.85f;
         this.replaceVanillaGrass = true;
         this.fieldBrightness = 0.96f;
         this.leafHueShiftDeg = 8;
@@ -75,31 +71,23 @@ public class DenseGrassConfig {
         this.gradientCurve = 1.35f;
         this.shaderShadowSync = false;
         this.breezeForce = 420;
-        this.waveLength = 520;
+        this.waveLength = 540;
         this.tipFlutter = 240;
         this.physicsEnabled = true;
-        this.trampleForce = 850;
-        this.recoveryTimeSec = 4.0f;
-        this.windParticles = true;
-        this.particleRate = 250;
-        this.maxParticles = 60;
-        this.stormUprooting = true;
+        this.trampleForce = 900;
+        this.recoveryTimeSec = 4.5f;
     }
 
     public void applyPreset(int mode) {
         resetDefaults();
         if (mode == 0) {
-            this.viewRadiusBlocks = 40;
+            this.viewRadiusBlocks = 28;
             this.strandsPerBlock = 40;
-            this.particleRate = 80;
-            this.maxParticles = 20;
         } else if (mode == 2) {
-            this.viewRadiusBlocks = 72;
-            this.strandsPerBlock = 130;
-            this.strandHeight = 1.10f;
-            this.heightVariance = 2.10f;
-            this.particleRate = 450;
-            this.maxParticles = 120;
+            this.viewRadiusBlocks = 56;
+            this.strandsPerBlock = 110;
+            this.strandHeight = 1.30f;
+            this.heightVariance = 2.40f;
         }
     }
 
@@ -111,7 +99,6 @@ public class DenseGrassConfig {
                 DenseGrassConfig cfg = GSON.fromJson(json, DenseGrassConfig.class);
                 if (cfg != null) {
                     if (cfg.grassType == null) cfg.grassType = GrassType.SILK_BLADE;
-                    if (cfg.maxParticles <= 0 && cfg.windParticles) cfg.maxParticles = 60;
                     return cfg;
                 }
             }
