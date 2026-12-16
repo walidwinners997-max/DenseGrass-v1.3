@@ -17,7 +17,8 @@ public abstract class AbstractBlockStateMixin {
 
     @Inject(method = "getRenderType", at = @At("HEAD"), cancellable = true)
     private void hideVanillaGrassRender(CallbackInfoReturnable<BlockRenderType> cir) {
-        if (!DenseGrassConfig.INSTANCE.enabled) return;
+        DenseGrassConfig cfg = DenseGrassConfig.get();
+        if (!cfg.enabled || !cfg.replaceVanillaGrass) return;
         Block b = this.getBlock();
         if (b == Blocks.SHORT_GRASS || b == Blocks.TALL_GRASS || b == Blocks.FERN || b == Blocks.LARGE_FERN) {
             cir.setReturnValue(BlockRenderType.INVISIBLE);
