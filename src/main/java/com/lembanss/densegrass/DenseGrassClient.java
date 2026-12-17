@@ -172,13 +172,11 @@ public class DenseGrassClient implements ClientModInitializer {
                         if (bladeCount == MAX_BLADES) return;
                         long s = mix(cSeed, (b + 1L) * 2654435761L);
 
-                        // توزيع عضوي كثيف في قلب الخصلة وخفيف عند الأطراف لكسر المربعات
                         float rNorm = (nextFloat(s, 1) + nextFloat(s, 2)) * 0.5f;
                         float theta = nextFloat(s, 3) * 6.283185f;
                         float wx = clumpX + MathHelper.cos(theta) * (rNorm * clumpRadius);
                         float wz = clumpZ + MathHelper.sin(theta) * (rNorm * clumpRadius);
 
-                        // ضوضاء طبيعية متصلة تمنع أي نمط هندسي عبر التلال
                         float worldNoise = 0.5f + 0.5f * (MathHelper.sin(wx * 0.42f + wz * 0.31f) * MathHelper.cos(wx * 0.27f - wz * 0.49f));
                         if (nextFloat(s, 11) > (0.58f + worldNoise * 0.42f)) continue;
 
@@ -270,9 +268,9 @@ public class DenseGrassClient implements ClientModInitializer {
 
         long nowTick = context.world().getTime();
         float tSec = (nowTick + context.tickCounter().getTickDelta(false)) * 0.05f;
-        float speed = cfg.rippleSpeed * 3.4f;
-        float force = cfg.rippleStrength * 0.48f;
-        float flutter = cfg.tipFlutter * 0.09f;
+        float speed = cfg.rippleSpeed * 2.35f;
+        float force = cfg.rippleStrength * 0.56f;
+        float flutter = cfg.tipFlutter * 0.055f;
         float recTicks = Math.max(10.0f, cfg.pathRecoverySec * 20.0f);
         float reach = MathHelper.clamp(cfg.tipColorReach, 0.0f, 0.70f);
         float curvePow = MathHelper.clamp(cfg.gradientCurve, 0.40f, 2.50f);
@@ -306,16 +304,19 @@ public class DenseGrassClient implements ClientModInitializer {
 
             float by = B_Y[i], w = B_W[i], sinA = B_SIN[i], cosA = B_COS[i];
 
-            float ambient = (0.65f + 0.35f * MathHelper.sin(tSec * 1.4f + B_PHASE[i])) * 0.14f;
-            float patchWave = MathHelper.sin(bx * 0.55f - tSec * speed) * MathHelper.sin(bz * 0.55f + tSec * speed * 0.8f);
-            float ripple = Math.max(0.0f, patchWave) * force;
-            float totalSway = ambient + ripple;
+            // موجات مترابطة ناعمة تسافر بانسيابية عبر المرج (مثل الفيديو)
+            float wave1 = MathHelper.sin((bx * 0.48f + bz * 0.34f) - tSec * speed);
+            float wave2 = MathHelper.sin((bx * -0.26f + bz * 0.56f) - tSec * speed * 0.82f + 1.2f);
+            float swell = 0.5f + 0.5f * (wave1 * 0.65f + wave2 * 0.35f);
+            float smoothRipple = swell * swell * force;
 
-            float bendX = cosA * B_LEAN[i] * h + totalSway * h;
-            float bendZ = sinA * B_LEAN[i] * h + totalSway * 0.65f * h;
-            float flutX = MathHelper.sin(tSec * speed * 2.5f + B_PHASE[i]) * flutter * h;
-            float flutZ = MathHelper.cos(tSec * speed * 2.2f + B_PHASE[i]) * flutter * h;
-            float squash = 0.0f;
+            // حركة تنفس هادئة + ارتعاش قمة ناعم
+            float gentleBreathe = MathHelper.sin(tSec * speed * 0.9f + B_PHASE[i] * 0.35f) * 0.045f;
+            float bendX = cosA * B_LEAN[i] * h + (smoothRipple * 0.84f + gentleBreathe) * h;
+            float bendZ = sinA * B_LEAN[i] * h + (smoothRipple * 0.54f + gentleBreathe * 0.6f) * h;
+            float flutX = MathHelper.sin(tSec * speed * 1.8f + B_PHASE[i]) * flutter * h;
+            float flutZ = MathHelper.cos(tSec * speed * 1.6f + B_PHASE[i]) * flutter * h;
+            float squash = Math.min(0.18f, smoothRipple * 0.22f);
 
             if (cfg.carvedFootpath && 576.0f > distSq) {
                 for (int t = 0; t != MAX_TRAIL; t++) {
