@@ -157,15 +157,15 @@ public class DenseGrassClient implements ClientModInitializer {
                 int by = findGrassTop(world, bx, cy, bz);
                 if (by == Integer.MIN_VALUE) continue;
 
-                int count = distSq > 1024 ? Math.max(5, targetPerBlock / 4) : (distSq > 324 ? Math.max(9, targetPerBlock / 2) : targetPerBlock);
+                int count = distSq > 1024 ? Math.max(6, targetPerBlock / 4) : (distSq > 324 ? Math.max(12, targetPerBlock / 2) : targetPerBlock);
                 long blockHash = hashBlock(bx, by, bz);
 
-                int clumpCount = Math.max(3, Math.min(7, count / 7));
+                int clumpCount = Math.max(5, Math.min(9, count / 5));
                 for (int c = 0; c != clumpCount; c++) {
                     long cSeed = mix(blockHash, (c + 1L) * 918273645L);
-                    float clumpX = bx - 0.18f + nextFloat(cSeed, 1) * 1.36f;
-                    float clumpZ = bz - 0.18f + nextFloat(cSeed, 2) * 1.36f;
-                    float clumpRadius = 0.16f + nextFloat(cSeed, 3) * 0.22f;
+                    float clumpX = bx - 0.15f + nextFloat(cSeed, 1) * 1.30f;
+                    float clumpZ = bz - 0.15f + nextFloat(cSeed, 2) * 1.30f;
+                    float clumpRadius = 0.22f + nextFloat(cSeed, 3) * 0.24f;
 
                     int inClump = (count / clumpCount) + (c == 0 ? (count % clumpCount) : 0);
                     for (int b = 0; b != inClump; b++) {
@@ -178,7 +178,7 @@ public class DenseGrassClient implements ClientModInitializer {
                         float wz = clumpZ + MathHelper.sin(theta) * (rNorm * clumpRadius);
 
                         float worldNoise = 0.5f + 0.5f * (MathHelper.sin(wx * 0.42f + wz * 0.31f) * MathHelper.cos(wx * 0.27f - wz * 0.49f));
-                        if (nextFloat(s, 11) > (0.58f + worldNoise * 0.42f)) continue;
+                        if (nextFloat(s, 11) > (0.84f + worldNoise * 0.16f)) continue;
 
                         int realBx = MathHelper.floor(wx);
                         int realBz = MathHelper.floor(wz);
@@ -186,7 +186,7 @@ public class DenseGrassClient implements ClientModInitializer {
                         if (realBy == Integer.MIN_VALUE) continue;
 
                         float ang = nextFloat(s, 4) * 6.283185f;
-                        float baseH = (0.44f + nextFloat(s, 5) * 0.26f) * (0.85f + worldNoise * 0.30f);
+                        float baseH = (0.44f + nextFloat(s, 5) * 0.26f) * (0.88f + worldNoise * 0.24f);
                         float wMult = 1.0f;
                         float extraLean = 0.0f;
 
@@ -201,7 +201,7 @@ public class DenseGrassClient implements ClientModInitializer {
                         B_Y[idx] = realBy + 1.0f;
                         B_Z[idx] = wz;
                         B_H[idx] = baseH * cfg.strandHeight;
-                        B_W[idx] = 0.055f * cfg.strandWidth * wMult;
+                        B_W[idx] = 0.062f * cfg.strandWidth * wMult;
                         B_SIN[idx] = MathHelper.sin(ang);
                         B_COS[idx] = MathHelper.cos(ang);
                         B_LEAN[idx] = 0.10f + nextFloat(s, 9) * 0.15f + extraLean;
@@ -268,9 +268,9 @@ public class DenseGrassClient implements ClientModInitializer {
 
         long nowTick = context.world().getTime();
         float tSec = (nowTick + context.tickCounter().getTickDelta(false)) * 0.05f;
-        float speed = cfg.rippleSpeed * 2.35f;
-        float force = cfg.rippleStrength * 0.56f;
-        float flutter = cfg.tipFlutter * 0.055f;
+        float speed = cfg.rippleSpeed * 3.1f;
+        float force = cfg.rippleStrength * 0.68f;
+        float flutter = cfg.tipFlutter * 0.11f;
         float recTicks = Math.max(10.0f, cfg.pathRecoverySec * 20.0f);
         float reach = MathHelper.clamp(cfg.tipColorReach, 0.0f, 0.70f);
         float curvePow = MathHelper.clamp(cfg.gradientCurve, 0.40f, 2.50f);
@@ -304,19 +304,30 @@ public class DenseGrassClient implements ClientModInitializer {
 
             float by = B_Y[i], w = B_W[i], sinA = B_SIN[i], cosA = B_COS[i];
 
-            // موجات مترابطة ناعمة تسافر بانسيابية عبر المرج (مثل الفيديو)
-            float wave1 = MathHelper.sin((bx * 0.48f + bz * 0.34f) - tSec * speed);
-            float wave2 = MathHelper.sin((bx * -0.26f + bz * 0.56f) - tSec * speed * 0.82f + 1.2f);
-            float swell = 0.5f + 0.5f * (wave1 * 0.65f + wave2 * 0.35f);
-            float smoothRipple = swell * swell * force;
+            // 1. دوران تموجي ناعم لكل خصلة (Curl Drift) يعطي حياة مستمرة للحقل
+            float curlPhase = tSec * speed * 0.65f + (bx * 0.75f + bz * 0.65f) + B_PHASE[i] * 0.35f;
+            float driftX = MathHelper.cos(curlPhase) * 0.085f;
+            float driftZ = MathHelper.sin(curlPhase) * 0.085f;
 
-            // حركة تنفس هادئة + ارتعاش قمة ناعم
-            float gentleBreathe = MathHelper.sin(tSec * speed * 0.9f + B_PHASE[i] * 0.35f) * 0.045f;
-            float bendX = cosA * B_LEAN[i] * h + (smoothRipple * 0.84f + gentleBreathe) * h;
-            float bendZ = sinA * B_LEAN[i] * h + (smoothRipple * 0.54f + gentleBreathe * 0.6f) * h;
-            float flutX = MathHelper.sin(tSec * speed * 1.8f + B_PHASE[i]) * flutter * h;
-            float flutZ = MathHelper.cos(tSec * speed * 1.6f + B_PHASE[i]) * flutter * h;
-            float squash = Math.min(0.18f, smoothRipple * 0.22f);
+            // 2. هبات رياح ضيقة وسريعة تعبر الحقل بزاوية مائلة مع تلاشي ناعم
+            float g1 = MathHelper.sin((bx * 0.78f + bz * 0.62f) * 1.15f - tSec * speed * 1.35f);
+            float g2 = MathHelper.sin((bx * -0.45f + bz * 0.89f) * 0.95f - tSec * speed * 1.10f + 1.7f);
+            float rawGust = Math.max(0.0f, (g1 * 0.60f + g2 * 0.40f));
+            float gustPush = rawGust * rawGust * force;
+
+            // 3. ارتعاش حريري سريع للقمة فقط
+            float flutX = MathHelper.sin(tSec * speed * 3.2f + B_PHASE[i]) * flutter * h;
+            float flutZ = MathHelper.cos(tSec * speed * 2.9f + B_PHASE[i]) * flutter * h;
+
+            float bendX = (cosA * B_LEAN[i] + driftX + gustPush * 0.82f) * h;
+            float bendZ = (sinA * B_LEAN[i] + driftZ + gustPush * 0.57f) * h;
+            float squash = Math.min(0.22f, gustPush * 0.26f);
+
+            // 4. لمعان ضوئي خفيف عند مرور الهبة يبرز الموجة للعين
+            float sheen = 1.0f + gustPush * 0.24f;
+            float r1 = Math.min(1.0f, B_R1[i] * sheen);
+            float g1c = Math.min(1.0f, B_G1[i] * sheen);
+            float b1 = Math.min(1.0f, B_B1[i] * sheen);
 
             if (cfg.carvedFootpath && 576.0f > distSq) {
                 for (int t = 0; t != MAX_TRAIL; t++) {
@@ -324,12 +335,12 @@ public class DenseGrassClient implements ClientModInitializer {
                     if (0 > age || age > recTicks) continue;
                     float tx = bx - TR_X[t], tz = bz - TR_Z[t];
                     float tDistSq = tx * tx + tz * tz;
-                    if (0.18f > tDistSq && 1.1f > Math.abs(by - TR_Y[t])) {
-                        float f = (1.0f - MathHelper.sqrt(tDistSq) / 0.424f) * (1.0f - age / recTicks);
+                    if (0.24f > tDistSq && 1.1f > Math.abs(by - TR_Y[t])) {
+                        float f = (1.0f - MathHelper.sqrt(tDistSq) / 0.49f) * (1.0f - age / recTicks);
                         float side = (tx * TR_DZ[t] - tz * TR_DX[t]) >= 0.0f ? 1.0f : -1.0f;
-                        bendX += (-TR_DZ[t] * side) * f * h * 0.95f;
-                        bendZ += (TR_DX[t] * side) * f * h * 0.95f;
-                        squash = Math.max(squash, Math.min(0.86f, f * 0.82f));
+                        bendX += (-TR_DZ[t] * side) * f * h * 1.05f;
+                        bendZ += (TR_DX[t] * side) * f * h * 1.05f;
+                        squash = Math.max(squash, Math.min(0.88f, f * 0.85f));
                     }
                 }
             }
@@ -354,7 +365,7 @@ public class DenseGrassClient implements ClientModInitializer {
             }
 
             drawTexturedArcBlade(buf, mat, bx, by, bz, h * (1.0f - squash), w, sinA, cosA, bendX, bendZ,
-                    flutX, flutZ, B_R0[i], B_G0[i], B_B0[i], B_R1[i], B_G1[i], B_B1[i],
+                    flutX, flutZ, B_R0[i], B_G0[i], B_B0[i], r1, g1c, b1,
                     reach, curvePow, isRibbon, distSq > 196.0f);
             drawn++;
         }
