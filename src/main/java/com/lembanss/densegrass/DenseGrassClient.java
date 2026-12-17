@@ -2,7 +2,6 @@ package com.lembanss.densegrass;
 
 import com.lembanss.densegrass.config.DenseGrassConfig;
 import com.lembanss.densegrass.config.DenseGrassConfig.GrassStyle;
-import com.lembanss.densegrass.config.DenseGrassConfig.WavePattern;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -49,6 +48,7 @@ public class DenseGrassClient implements ClientModInitializer {
     private static final float[] B_MAX_X = new float[MAX_BLADES];
     private static final float[] B_MIN_Z = new float[MAX_BLADES];
     private static final float[] B_MAX_Z = new float[MAX_BLADES];
+
     private static int bladeCount = 0;
     private static int lastCenterX = Integer.MIN_VALUE;
     private static int lastCenterY = Integer.MIN_VALUE;
@@ -81,6 +81,7 @@ public class DenseGrassClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(this::onClientTick);
         WorldRenderEvents.AFTER_ENTITIES.register(this::onRenderWorld);
     }
+
     private void onClientTick(MinecraftClient client) {
         if (client.world == null || client.player == null || client.isPaused()) return;
         DenseGrassConfig cfg = DenseGrassConfig.get();
@@ -144,6 +145,7 @@ public class DenseGrassClient implements ClientModInitializer {
         prevStepX = x;
         prevStepZ = z;
     }
+
     private void buildGrassField(World world, int cx, int cy, int cz, DenseGrassConfig cfg) {
         bladeCount = 0;
         int radius = MathHelper.clamp(cfg.viewRadiusBlocks, 16, 96);
@@ -250,6 +252,7 @@ public class DenseGrassClient implements ClientModInitializer {
             }
         }
     }
+
     private boolean isBlockedSide(World world, int x, int y, int z) {
         MUT_POS.set(x, y, z);
         BlockState st = world.getBlockState(MUT_POS);
@@ -330,7 +333,6 @@ public class DenseGrassClient implements ClientModInitializer {
         float reach = MathHelper.clamp(cfg.tipColorReach, 0.0f, 0.70f);
         float curvePow = MathHelper.clamp(cfg.gradientCurve, 0.30f, 3.00f);
         boolean isBand = cfg.grassStyle == GrassStyle.BANDED_RIBBON;
-        WavePattern waveType = cfg.wavePattern;
 
         MatrixStack matrices = context.matrixStack();
         matrices.push();
@@ -372,23 +374,16 @@ public class DenseGrassClient implements ClientModInitializer {
             float driftX = MathHelper.cos(curlPhase) * 0.085f;
             float driftZ = MathHelper.sin(curlPhase) * 0.085f;
 
-            float gustPush = 0.0f;
-            float dirX = 0.82f, dirZ = 0.57f;
-            if (waveType == WavePattern.SWIRLING_FIELD) {
-                float swirl = MathHelper.sin(bx * 0.45f + tSec * speed) * MathHelper.cos(bz * 0.45f - tSec * speed * 0.9f);
-                gustPush = (0.5f + 0.5f * swirl) * force;
-                dirX = MathHelper.cos(tSec * speed * 0.7f + bz * 0.25f);
-                dirZ = MathHelper.sin(tSec * speed * 0.7f + bx * 0.25f);
-            } else if (waveType == WavePattern.ROLLING_GUSTS) {
-                float roll = MathHelper.sin((bx * 0.92f + bz * 0.38f) * 0.65f - tSec * speed * 1.5f);
-                float p = Math.max(0.0f, roll);
-                gustPush = p * p * force * 1.25f;
-            } else {
-                float g1 = MathHelper.sin((bx * 0.78f + bz * 0.62f) * 1.15f - tSec * speed * 1.35f);
-                float g2 = MathHelper.sin((bx * -0.45f + bz * 0.89f) * 0.95f - tSec * speed * 1.10f + 1.7f);
-                float raw = Math.max(0.0f, g1 * 0.60f + g2 * 0.40f);
-                gustPush = raw * raw * force;
-            }
+            // مزيج تلقائي لـ 3 أشكال موجات مختلفة عبر مناطق الحقل في نفس الوقت
+            float zone = 0.5f + 0.5f * MathHelper.sin(bx * 0.07f - bz * 0.06f);
+            float g1 = MathHelper.sin((bx * 0.78f + bz * 0.62f) * 1.15f - tSec * speed * 1.35f);
+            float g2 = MathHelper.sin((bx * -0.45f + bz * 0.89f) * 0.95f - tSec * speed * 1.10f + 1.7f);
+            float breathGust = Math.max(0.0f, g1 * 0.60f + g2 * 0.40f);
+            float swirlGust = 0.5f + 0.5f * (MathHelper.sin(bx * 0.48f + tSec * speed) * MathHelper.cos(bz * 0.48f - tSec * speed * 0.9f));
+
+            float gustPush = ((breathGust * breathGust) * (1.0f - zone) + (swirlGust * 0.85f) * zone) * force;
+            float dirX = 0.82f * (1.0f - zone) + MathHelper.cos(tSec * speed * 0.7f + bz * 0.25f) * zone;
+            float dirZ = 0.57f * (1.0f - zone) + MathHelper.sin(tSec * speed * 0.7f + bx * 0.25f) * zone;
 
             float flutX = MathHelper.sin(tSec * speed * 3.2f + B_PHASE[i]) * flutter * h;
             float flutZ = MathHelper.cos(tSec * speed * 2.9f + B_PHASE[i]) * flutter * h;
@@ -452,6 +447,7 @@ public class DenseGrassClient implements ClientModInitializer {
         RenderSystem.enableCull();
         matrices.pop();
     }
+
     private static void drawBandedRibbon(BufferBuilder buf, Matrix4f mat, float bx, float by, float bz,
                                          float h, float w, float sinA, float cosA, float bendX, float bendZ,
                                          float flutX, float flutZ, float r0, float g0, float b0,
@@ -568,3 +564,4 @@ public class DenseGrassClient implements ClientModInitializer {
         return nextFloat(hashBlock(x, y, z), 99);
     }
 }
+
