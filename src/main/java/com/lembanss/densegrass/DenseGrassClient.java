@@ -157,51 +157,62 @@ public class DenseGrassClient implements ClientModInitializer {
                 int by = findGrassTop(world, bx, cy, bz);
                 if (by == Integer.MIN_VALUE) continue;
 
-                float minX = isSolidWall(world, bx - 1, by + 1, bz) ? bx + 0.04f : bx - 2.0f;
-                float maxX = isSolidWall(world, bx + 1, by + 1, bz) ? bx + 0.96f : bx + 3.0f;
-                float minZ = isSolidWall(world, bx, by + 1, bz - 1) ? bz + 0.04f : bz - 2.0f;
-                float maxZ = isSolidWall(world, bx, by + 1, bz + 1) ? bz + 0.96f : bz + 3.0f;
-
                 int count = distSq > 1024 ? Math.max(5, targetPerBlock / 4) : (distSq > 324 ? Math.max(9, targetPerBlock / 2) : targetPerBlock);
-                int grid = Math.max(2, MathHelper.ceil(MathHelper.sqrt(count)));
-                float cell = 1.0f / grid;
                 long blockHash = hashBlock(bx, by, bz);
 
-                int placed = 0;
-                for (int gx = 0; gx != grid && placed != count; gx++) {
-                    for (int gz = 0; gz != grid && placed != count; gz++) {
+                int clumpCount = Math.max(3, Math.min(7, count / 7));
+                for (int c = 0; c != clumpCount; c++) {
+                    long cSeed = mix(blockHash, (c + 1L) * 918273645L);
+                    float clumpX = bx - 0.18f + nextFloat(cSeed, 1) * 1.36f;
+                    float clumpZ = bz - 0.18f + nextFloat(cSeed, 2) * 1.36f;
+                    float clumpRadius = 0.16f + nextFloat(cSeed, 3) * 0.22f;
+
+                    int inClump = (count / clumpCount) + (c == 0 ? (count % clumpCount) : 0);
+                    for (int b = 0; b != inClump; b++) {
                         if (bladeCount == MAX_BLADES) return;
-                        long s = mix(blockHash, (gx * 37L + gz) * 2654435761L);
+                        long s = mix(cSeed, (b + 1L) * 2654435761L);
 
-                        float jx = (gx + 0.14f + nextFloat(s, 1) * 0.72f) * cell;
-                        float jz = (gz + 0.14f + nextFloat(s, 2) * 0.72f) * cell;
-                        float ang = nextFloat(s, 3) * 6.283185f;
+                        // توزيع عضوي كثيف في قلب الخصلة وخفيف عند الأطراف لكسر المربعات
+                        float rNorm = (nextFloat(s, 1) + nextFloat(s, 2)) * 0.5f;
+                        float theta = nextFloat(s, 3) * 6.283185f;
+                        float wx = clumpX + MathHelper.cos(theta) * (rNorm * clumpRadius);
+                        float wz = clumpZ + MathHelper.sin(theta) * (rNorm * clumpRadius);
 
-                        float baseH = 0.45f + nextFloat(s, 4) * 0.25f;
+                        // ضوضاء طبيعية متصلة تمنع أي نمط هندسي عبر التلال
+                        float worldNoise = 0.5f + 0.5f * (MathHelper.sin(wx * 0.42f + wz * 0.31f) * MathHelper.cos(wx * 0.27f - wz * 0.49f));
+                        if (nextFloat(s, 11) > (0.58f + worldNoise * 0.42f)) continue;
+
+                        int realBx = MathHelper.floor(wx);
+                        int realBz = MathHelper.floor(wz);
+                        int realBy = (realBx == bx && realBz == bz) ? by : findGrassTop(world, realBx, by, realBz);
+                        if (realBy == Integer.MIN_VALUE) continue;
+
+                        float ang = nextFloat(s, 4) * 6.283185f;
+                        float baseH = (0.44f + nextFloat(s, 5) * 0.26f) * (0.85f + worldNoise * 0.30f);
                         float wMult = 1.0f;
                         float extraLean = 0.0f;
-                        if (cfg.heightVariance > 1.01f && 0.20f > nextFloat(s, 5)) {
-                            baseH *= (1.15f + nextFloat(s, 6) * (cfg.heightVariance - 1.0f) * 0.55f);
+
+                        if (cfg.heightVariance > 1.01f && 0.20f > nextFloat(s, 6)) {
+                            baseH *= (1.15f + nextFloat(s, 7) * (cfg.heightVariance - 1.0f) * 0.55f);
                             wMult = 1.15f;
-                            extraLean = 0.12f + nextFloat(s, 7) * 0.14f;
+                            extraLean = 0.12f + nextFloat(s, 8) * 0.14f;
                         }
 
                         int idx = bladeCount++;
-                        B_X[idx] = bx + jx;
-                        B_Y[idx] = by + 1.0f;
-                        B_Z[idx] = bz + jz;
+                        B_X[idx] = wx;
+                        B_Y[idx] = realBy + 1.0f;
+                        B_Z[idx] = wz;
                         B_H[idx] = baseH * cfg.strandHeight;
                         B_W[idx] = 0.055f * cfg.strandWidth * wMult;
                         B_SIN[idx] = MathHelper.sin(ang);
                         B_COS[idx] = MathHelper.cos(ang);
-                        B_LEAN[idx] = 0.10f + nextFloat(s, 8) * 0.15f + extraLean;
-                        B_PHASE[idx] = nextFloat(s, 9) * 6.283185f;
-                        B_MIN_X[idx] = minX;
-                        B_MAX_X[idx] = maxX;
-                        B_MIN_Z[idx] = minZ;
-                        B_MAX_Z[idx] = maxZ;
-                        computeRootAndTipColors(world, bx, by + 1, bz, idx, nextFloat(s, 10), cfg);
-                        placed++;
+                        B_LEAN[idx] = 0.10f + nextFloat(s, 9) * 0.15f + extraLean;
+                        B_PHASE[idx] = nextFloat(s, 10) * 6.283185f;
+                        B_MIN_X[idx] = isSolidWall(world, realBx - 1, realBy + 1, realBz) ? realBx + 0.04f : realBx - 2.0f;
+                        B_MAX_X[idx] = isSolidWall(world, realBx + 1, realBy + 1, realBz) ? realBx + 0.96f : realBx + 3.0f;
+                        B_MIN_Z[idx] = isSolidWall(world, realBx, realBy + 1, realBz - 1) ? realBz + 0.04f : realBz - 2.0f;
+                        B_MAX_Z[idx] = isSolidWall(world, realBx, realBy + 1, realBz + 1) ? realBz + 0.96f : realBz + 3.0f;
+                        computeRootAndTipColors(world, realBx, realBy + 1, realBz, idx, nextFloat(s, 12), cfg);
                     }
                 }
             }
