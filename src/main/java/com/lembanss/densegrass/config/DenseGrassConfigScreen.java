@@ -4,6 +4,7 @@ import com.lembanss.densegrass.DenseGrassClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
@@ -26,10 +27,10 @@ public class DenseGrassConfigScreen extends Screen {
     private static class OptionRow {
         final int tab;
         final String name;
-        final Supplier<ButtonWidget> controlFactory;
+        final Supplier<ClickableWidget> controlFactory;
         final Runnable onReset;
 
-        OptionRow(int tab, String name, Supplier<ButtonWidget> controlFactory, Runnable onReset) {
+        OptionRow(int tab, String name, Supplier<ClickableWidget> controlFactory, Runnable onReset) {
             this.tab = tab; this.name = name; this.controlFactory = controlFactory; this.onReset = onReset;
         }
     }
@@ -149,7 +150,7 @@ public class DenseGrassConfigScreen extends Screen {
         for (int i = 0; i != maxVisible && (i + scrollOffset) != rows.size(); i++) {
             OptionRow r = rows.get(i + scrollOffset);
             int y = listTop + i * rowH;
-            ButtonWidget ctrl = r.controlFactory.get();
+            ClickableWidget ctrl = r.controlFactory.get();
             ctrl.setPosition(ctrlX, y);
             ctrl.setWidth(108);
             ctrl.setHeight(18);
