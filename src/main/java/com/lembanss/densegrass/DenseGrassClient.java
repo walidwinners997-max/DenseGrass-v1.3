@@ -21,6 +21,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 public class DenseGrassClient implements ClientModInitializer {
 
@@ -112,7 +113,7 @@ public class DenseGrassClient implements ClientModInitializer {
         long cfgHash = hashConfig(cfg);
 
         if (rebuildTimer > 0) rebuildTimer--;
-        boolean moved = Math.abs(px - lastCenterX) >= 4 || Math.abs(py - lastCenterY) >= 3 || Math.abs(pz - lastCenterZ) >= 4;
+        boolean moved = Math.abs(px - lastCenterX) >= 5 || Math.abs(py - lastCenterY) >= 3 || Math.abs(pz - lastCenterZ) >= 5;
 
         if (cfgHash != lastConfigHash || (rebuildTimer == 0 && moved)) {
             buildGrassField(client.world, px, py, pz, cfg);
@@ -120,7 +121,7 @@ public class DenseGrassClient implements ClientModInitializer {
             lastCenterY = py;
             lastCenterZ = pz;
             lastConfigHash = cfgHash;
-            rebuildTimer = 10;
+            rebuildTimer = 14;
         }
     }
 
@@ -157,14 +158,14 @@ public class DenseGrassClient implements ClientModInitializer {
                 int by = findGrassTop(world, bx, cy, bz);
                 if (by == Integer.MIN_VALUE) continue;
 
-                int count = distSq > 1024 ? Math.max(6, targetPerBlock / 4) : (distSq > 324 ? Math.max(12, targetPerBlock / 2) : targetPerBlock);
+                int count = distSq > 900 ? Math.max(5, targetPerBlock / 4) : (distSq > 289 ? Math.max(10, targetPerBlock / 2) : targetPerBlock);
                 long blockHash = hashBlock(bx, by, bz);
 
                 int clumpCount = Math.max(5, Math.min(9, count / 5));
                 for (int c = 0; c != clumpCount; c++) {
                     long cSeed = mix(blockHash, (c + 1L) * 918273645L);
-                    float clumpX = bx - 0.15f + nextFloat(cSeed, 1) * 1.30f;
-                    float clumpZ = bz - 0.15f + nextFloat(cSeed, 2) * 1.30f;
+                    float clumpX = bx - 0.14f + nextFloat(cSeed, 1) * 1.28f;
+                    float clumpZ = bz - 0.14f + nextFloat(cSeed, 2) * 1.28f;
                     float clumpRadius = 0.22f + nextFloat(cSeed, 3) * 0.24f;
 
                     int inClump = (count / clumpCount) + (c == 0 ? (count % clumpCount) : 0);
@@ -178,12 +179,20 @@ public class DenseGrassClient implements ClientModInitializer {
                         float wz = clumpZ + MathHelper.sin(theta) * (rNorm * clumpRadius);
 
                         float worldNoise = 0.5f + 0.5f * (MathHelper.sin(wx * 0.42f + wz * 0.31f) * MathHelper.cos(wx * 0.27f - wz * 0.49f));
-                        if (nextFloat(s, 11) > (0.84f + worldNoise * 0.16f)) continue;
+                        if (nextFloat(s, 11) > (0.86f + worldNoise * 0.14f)) continue;
 
                         int realBx = MathHelper.floor(wx);
                         int realBz = MathHelper.floor(wz);
                         int realBy = (realBx == bx && realBz == bz) ? by : findGrassTop(world, realBx, by, realBz);
                         if (realBy == Integer.MIN_VALUE) continue;
+
+                        // منع تداخل الشعيرة مع حافة جرف أو بلوكة مجاورة
+                        float localX = wx - realBx;
+                        float localZ = wz - realBz;
+                        if (0.06f > localX && !hasSameLevelGrass(world, realBx - 1, realBy, realBz)) wx = realBx + 0.06f;
+                        if (localX > 0.94f && !hasSameLevelGrass(world, realBx + 1, realBy, realBz)) wx = realBx + 0.94f;
+                        if (0.06f > localZ && !hasSameLevelGrass(world, realBx, realBy, realBz - 1)) wz = realBz + 0.06f;
+                        if (localZ > 0.94f && !hasSameLevelGrass(world, realBx, realBy, realBz + 1)) wz = realBz + 0.94f;
 
                         float ang = nextFloat(s, 4) * 6.283185f;
                         float baseH = (0.44f + nextFloat(s, 5) * 0.26f) * (0.88f + worldNoise * 0.24f);
@@ -206,19 +215,26 @@ public class DenseGrassClient implements ClientModInitializer {
                         B_COS[idx] = MathHelper.cos(ang);
                         B_LEAN[idx] = 0.10f + nextFloat(s, 9) * 0.15f + extraLean;
                         B_PHASE[idx] = nextFloat(s, 10) * 6.283185f;
-                        B_MIN_X[idx] = isSolidWall(world, realBx - 1, realBy + 1, realBz) ? realBx + 0.04f : realBx - 2.0f;
-                        B_MAX_X[idx] = isSolidWall(world, realBx + 1, realBy + 1, realBz) ? realBx + 0.96f : realBx + 3.0f;
-                        B_MIN_Z[idx] = isSolidWall(world, realBx, realBy + 1, realBz - 1) ? realBz + 0.04f : realBz - 2.0f;
-                        B_MAX_Z[idx] = isSolidWall(world, realBx, realBy + 1, realBz + 1) ? realBz + 0.96f : realBz + 3.0f;
+                        B_MIN_X[idx] = isBlockedSide(world, realBx - 1, realBy + 1, realBz) ? realBx + 0.04f : realBx - 2.0f;
+                        B_MAX_X[idx] = isBlockedSide(world, realBx + 1, realBy + 1, realBz) ? realBx + 0.96f : realBx + 3.0f;
+                        B_MIN_Z[idx] = isBlockedSide(world, realBx, realBy + 1, realBz - 1) ? realBz + 0.04f : realBz - 2.0f;
+                        B_MAX_Z[idx] = isBlockedSide(world, realBx, realBy + 1, realBz + 1) ? realBz + 0.96f : realBz + 3.0f;
                         computeRootAndTipColors(world, realBx, realBy + 1, realBz, idx, nextFloat(s, 12), cfg);
                     }
                 }
             }
         }
     }
-    private boolean isSolidWall(World world, int x, int y, int z) {
+    private boolean isBlockedSide(World world, int x, int y, int z) {
         MUT_POS.set(x, y, z);
-        return world.getBlockState(MUT_POS).isOpaqueFullCube(world, MUT_POS);
+        BlockState st = world.getBlockState(MUT_POS);
+        return st.isOpaqueFullCube(world, MUT_POS) || !st.getFluidState().isEmpty();
+    }
+
+    private boolean hasSameLevelGrass(World world, int x, int y, int z) {
+        MUT_POS.set(x, y, z);
+        BlockState g = world.getBlockState(MUT_POS);
+        return g.isOf(Blocks.GRASS_BLOCK) || g.isOf(Blocks.MOSS_BLOCK);
     }
 
     private int findGrassTop(World world, int bx, int cy, int bz) {
@@ -230,6 +246,7 @@ public class DenseGrassClient implements ClientModInitializer {
 
             MUT_POS.set(bx, y + 1, bz);
             BlockState above = world.getBlockState(MUT_POS);
+            if (!above.getFluidState().isEmpty()) continue;
             if (above.isAir() || above.isOf(Blocks.SHORT_GRASS) || above.isOf(Blocks.TALL_GRASS)
                     || above.isOf(Blocks.FERN) || above.isOf(Blocks.LARGE_FERN)) {
                 return y;
@@ -262,6 +279,9 @@ public class DenseGrassClient implements ClientModInitializer {
 
         Vec3d cam = context.camera().getPos();
         float camX = (float) cam.x, camY = (float) cam.y, camZ = (float) cam.z;
+        Vector3f look = context.camera().getHorizontalPlane();
+        float lookX = look.x, lookZ = look.z;
+
         float maxR = MathHelper.clamp(cfg.viewRadiusBlocks, 16, 96);
         float maxRSq = maxR * maxR;
         float fadeSq = (maxR * 0.84f) * (maxR * 0.84f);
@@ -297,6 +317,9 @@ public class DenseGrassClient implements ClientModInitializer {
             float distSq = dx * dx + dz * dz;
             if (distSq > maxRSq) continue;
 
+            // استبعاد الشعيرات البعيدة خلف ظهر الكاميرا لرفع الفريمات فوراً
+            if (distSq > 16.0f && -2.5f > (dx * lookX + dz * lookZ)) continue;
+
             float h = B_H[i];
             if (distSq > fadeSq) {
                 h *= Math.max(0.05f, 1.0f - (distSq - fadeSq) / (maxRSq - fadeSq));
@@ -304,18 +327,15 @@ public class DenseGrassClient implements ClientModInitializer {
 
             float by = B_Y[i], w = B_W[i], sinA = B_SIN[i], cosA = B_COS[i];
 
-            // 1. دوران تموجي ناعم لكل خصلة (Curl Drift) يعطي حياة مستمرة للحقل
             float curlPhase = tSec * speed * 0.65f + (bx * 0.75f + bz * 0.65f) + B_PHASE[i] * 0.35f;
             float driftX = MathHelper.cos(curlPhase) * 0.085f;
             float driftZ = MathHelper.sin(curlPhase) * 0.085f;
 
-            // 2. هبات رياح ضيقة وسريعة تعبر الحقل بزاوية مائلة مع تلاشي ناعم
             float g1 = MathHelper.sin((bx * 0.78f + bz * 0.62f) * 1.15f - tSec * speed * 1.35f);
             float g2 = MathHelper.sin((bx * -0.45f + bz * 0.89f) * 0.95f - tSec * speed * 1.10f + 1.7f);
             float rawGust = Math.max(0.0f, (g1 * 0.60f + g2 * 0.40f));
             float gustPush = rawGust * rawGust * force;
 
-            // 3. ارتعاش حريري سريع للقمة فقط
             float flutX = MathHelper.sin(tSec * speed * 3.2f + B_PHASE[i]) * flutter * h;
             float flutZ = MathHelper.cos(tSec * speed * 2.9f + B_PHASE[i]) * flutter * h;
 
@@ -323,7 +343,6 @@ public class DenseGrassClient implements ClientModInitializer {
             float bendZ = (sinA * B_LEAN[i] + driftZ + gustPush * 0.57f) * h;
             float squash = Math.min(0.22f, gustPush * 0.26f);
 
-            // 4. لمعان ضوئي خفيف عند مرور الهبة يبرز الموجة للعين
             float sheen = 1.0f + gustPush * 0.24f;
             float r1 = Math.min(1.0f, B_R1[i] * sheen);
             float g1c = Math.min(1.0f, B_G1[i] * sheen);
@@ -366,7 +385,7 @@ public class DenseGrassClient implements ClientModInitializer {
 
             drawTexturedArcBlade(buf, mat, bx, by, bz, h * (1.0f - squash), w, sinA, cosA, bendX, bendZ,
                     flutX, flutZ, B_R0[i], B_G0[i], B_B0[i], r1, g1c, b1,
-                    reach, curvePow, isRibbon, distSq > 196.0f);
+                    reach, curvePow, isRibbon, distSq > 144.0f);
             drawn++;
         }
 
