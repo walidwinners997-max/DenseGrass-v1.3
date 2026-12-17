@@ -16,7 +16,6 @@ public class DenseGrassConfig {
         CLASSIC_RIBBON
     }
 
-    // 1. Grass Control
     public boolean enabled = true;
     public GrassStyle grassStyle = GrassStyle.SILK_ARC;
     public int strandsPerBlock = 56;
@@ -26,13 +25,11 @@ public class DenseGrassConfig {
     public int viewRadiusBlocks = 40;
     public boolean replaceVanillaGrass = true;
 
-    // 2. Color Grass (Root 30% locked to biome, Tip reaches up to 70% max)
     public float tipColorReach = 0.55f;
     public float tipBrightness = 1.12f;
     public int hueShiftDeg = 6;
     public float gradientCurve = 1.25f;
 
-    // 3. Game Physics
     public float rippleStrength = 0.45f;
     public float rippleSpeed = 1.00f;
     public float tipFlutter = 0.25f;
