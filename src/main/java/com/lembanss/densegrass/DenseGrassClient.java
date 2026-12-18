@@ -341,9 +341,9 @@ public class DenseGrassClient implements ClientModInitializer {
 
         long nowTick = context.world().getTime();
         float tSec = (nowTick + context.tickCounter().getTickDelta(false)) * 0.05f;
-        float speed = cfg.rippleSpeed * 3.1f;
-        float force = cfg.rippleStrength * 0.68f;
-        float flutter = cfg.tipFlutter * 0.10f;
+        float speed = cfg.rippleSpeed * 4.2f;
+        float strength = cfg.rippleStrength;
+        float flutter = cfg.tipFlutter * 0.16f;
         float sheenStr = cfg.windSheen;
         float recTicks = Math.max(10.0f, cfg.pathRecoverySec * 20.0f);
         float pathRad = MathHelper.clamp(cfg.pathWidth, 0.25f, 1.10f);
@@ -389,23 +389,24 @@ public class DenseGrassClient implements ClientModInitializer {
 
             float by = B_Y[i], w = B_W[i], sinA = B_SIN[i], cosA = B_COS[i];
 
-            float curlPhase = tSec * speed * 0.65f + (bx * 0.75f + bz * 0.65f) + B_PHASE[i] * 0.35f;
-            float driftX = MathHelper.cos(curlPhase) * 0.085f;
-            float driftZ = MathHelper.sin(curlPhase) * 0.085f;
+            float steadyLean = strength * 0.42f;
 
-            float g1 = MathHelper.sin((bx * 0.78f + bz * 0.62f) * 1.15f - tSec * speed * 1.35f);
-            float g2 = MathHelper.sin((bx * -0.45f + bz * 0.89f) * 0.95f - tSec * speed * 1.10f + 1.7f);
-            float rawGust = Math.max(0.0f, (g1 * 0.60f + g2 * 0.40f));
-            float gustPush = rawGust * rawGust * force;
+            float surge1 = 0.5f + 0.5f * MathHelper.sin((bx * 0.65f + bz * 0.45f) - tSec * speed * 1.45f);
+            float surge2 = 0.5f + 0.5f * MathHelper.sin((bx * 0.25f + bz * 0.85f) - tSec * speed * 1.15f + 1.4f);
+            float gustWave = (surge1 * 0.65f + surge2 * 0.35f);
+            float gustPush = (gustWave * gustWave) * (strength * 0.68f);
 
-            float flutX = MathHelper.sin(tSec * speed * 3.2f + B_PHASE[i]) * flutter * h;
-            float flutZ = MathHelper.cos(tSec * speed * 2.9f + B_PHASE[i]) * flutter * h;
+            float whipPhase = tSec * speed * 4.8f + B_PHASE[i] + (bx + bz) * 1.3f;
+            float flutX = MathHelper.sin(whipPhase) * flutter * (0.45f + gustWave) * h;
+            float flutZ = MathHelper.cos(whipPhase * 0.92f) * flutter * (0.45f + gustWave) * h;
 
-            float bendX = (cosA * B_LEAN[i] + driftX + gustPush * 0.82f) * h;
-            float bendZ = (sinA * B_LEAN[i] + driftZ + gustPush * 0.57f) * h;
-            float squash = Math.min(0.22f, gustPush * 0.26f);
+            float totalWind = steadyLean + gustPush;
+            float bendX = (cosA * B_LEAN[i] * 0.65f + totalWind * 0.84f) * h;
+            float bendZ = (sinA * B_LEAN[i] * 0.65f + totalWind * 0.54f) * h;
 
-            float sheen = 1.0f + gustPush * sheenStr * 0.28f;
+            float squash = Math.min(0.42f, totalWind * 0.34f);
+
+            float sheen = 1.0f + gustPush * sheenStr * 0.35f;
             float r1 = Math.min(1.0f, B_R1[i] * sheen);
             float g1c = Math.min(1.0f, B_G1[i] * sheen);
             float b1 = Math.min(1.0f, B_B1[i] * sheen);
