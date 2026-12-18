@@ -44,10 +44,10 @@ void main() {
     float microRipple = max(0.0, micro1 * 0.55 + micro2 * 0.45) * (strength * 0.38);
     float gustPush = (surge * surge) * (strength * 0.55) + microRipple;
 
-    float whipPhase = tSec * speed * 4.5 + phase + (worldPos.x + worldPos.z) * 1.2;
-    float tipOnly = smoothstep(0.55, 1.0, hFrac);
-    float flutX = sin(whipPhase) * flutter * (0.45 + surge) * bladeHeight * tipOnly;
-    float flutZ = cos(whipPhase * 0.92) * flutter * (0.45 + surge) * bladeHeight * tipOnly;
+    float whipPhase = tSec * speed * 1.45 + phase * 0.65 + (worldPos.x * 0.8 + worldPos.z * 0.8);
+    float tipOnly = smoothstep(0.72, 1.0, hFrac);
+    float flutX = sin(whipPhase) * flutter * (0.40 + surge * 0.6) * bladeHeight * tipOnly;
+    float flutZ = cos(whipPhase * 0.85) * flutter * (0.40 + surge * 0.6) * bladeHeight * tipOnly;
 
     float totalWind = steadyLean + gustPush;
     vec2 offsetXZ = vec2(totalWind * 0.84, totalWind * 0.54) * bladeHeight * arcFactor;
