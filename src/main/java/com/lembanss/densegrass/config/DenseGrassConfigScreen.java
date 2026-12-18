@@ -77,6 +77,7 @@ public class DenseGrassConfigScreen extends Screen {
         addFloat(3, "Wind Strength", 0.00f, 1.80f, "", () -> liveCfg.rippleStrength, v -> liveCfg.rippleStrength = v, () -> liveCfg.rippleStrength = defCfg.rippleStrength);
         addFloat(3, "Tip Micro-Flutter", 0.00f, 1.20f, "", () -> liveCfg.tipFlutter, v -> liveCfg.tipFlutter = v, () -> liveCfg.tipFlutter = defCfg.tipFlutter);
         addFloat(3, "Wind Light Sheen", 0.00f, 1.00f, "", () -> liveCfg.windSheen, v -> liveCfg.windSheen = v, () -> liveCfg.windSheen = defCfg.windSheen);
+        addBool(3, "Wind Particles", () -> liveCfg.windParticles, v -> liveCfg.windParticles = v, () -> liveCfg.windParticles = defCfg.windParticles);
 
         // 5. Grass Customization
         addInt(4, "Grass Density", 8, 220, "", () -> liveCfg.strandsPerBlock, v -> liveCfg.strandsPerBlock = v, () -> liveCfg.strandsPerBlock = defCfg.strandsPerBlock);
