@@ -1,90 +1,86 @@
 #version 150
 
 in vec3 Position;
-in vec2 UV0;
 in vec4 Color;
+in vec2 UV0;
+in ivec2 UV1;
+in ivec2 UV2;
 in vec3 Normal;
 
 uniform mat4 ModelViewMat;
 uniform mat4 ProjMat;
-uniform vec3 uCamPos;
-uniform float uTime;
-uniform vec2 uWindDir;
+uniform vec3 uCameraPos;
 uniform vec4 uWindParams;
-uniform vec4 uViewParams;
-uniform vec4 uPushPoints[64];
+uniform vec4 uWindExtra;
+uniform vec4 uPushPoints[16];
 
-out vec2 texCoord0;
 out vec4 vertexColor;
+out vec2 texCoord0;
 
 void main() {
-    texCoord0 = UV0;
-    float bendFactor = clamp(1.0 - UV0.y, 0.0, 1.0);
-    float bendCurve = bendFactor * bendFactor;
+    float hFactor = clamp(1.0 - UV0.y, 0.0, 1.0);
+    float bendCurve = hFactor * hFactor;
 
-    vec3 worldPos = Position + uCamPos;
-    float h = max(0.05, Normal.z);
-    float phase = Normal.x * 6.283185;
-    float lean = Normal.y * 0.45;
+    vec3 worldPos = Position + uCameraPos;
+    float seed = Normal.x * 31.4159 + Normal.y * 17.31;
+    float bladeHeight = max(0.15, Normal.z);
 
-    float distSq = dot(Position.xz, Position.xz);
-    float maxR = uViewParams.x;
-    float fadeStart = maxR * 0.80;
-    float distScale = 1.0;
-    if (distSq > fadeStart * fadeStart) {
-        float d = sqrt(distSq);
-        distScale = clamp(1.0 - (d - fadeStart) / max(1.0, maxR - fadeStart), 0.0, 1.0);
-    }
+    float time = uWindParams.x;
+    float windAngle = uWindParams.y;
+    float rippleStrength = uWindParams.z;
+    float tipFlutter = uWindParams.w;
 
-    float speed = uWindParams.x;
-    float strength = uWindParams.y;
-    float flutter = uWindParams.z;
-    float sheenStr = uWindParams.w;
+    float windSheen = uWindExtra.x;
+    float viewRadius = uWindExtra.y;
+    float trampleForce = uWindExtra.z;
+    float pushCount = uWindExtra.w;
 
-    vec2 p = worldPos.xz;
-    vec2 wDir = normalize(uWindDir);
-    vec2 wPerp = vec2(-wDir.y, wDir.x);
+    vec2 windDir = vec2(cos(windAngle), sin(windAngle));
+    vec2 perpDir = vec2(-windDir.y, windDir.x);
 
-    float w1 = sin(dot(p, wDir) * 0.55 - uTime * speed * 1.25 + sin(dot(p, wPerp) * 0.22) * 1.8);
-    float w2 = sin(dot(p, wDir * 0.7 + wPerp * 0.7) * 1.18 - uTime * speed * 1.65 + phase * 0.25);
-    float w3 = cos(dot(p, wDir * 0.8 - wPerp * 0.6) * 0.85 - uTime * speed * 0.95);
-    float gust = max(0.0, w1 * 0.50 + w2 * 0.32 + w3 * 0.18);
-    float push = (strength * 0.34) + (gust * gust) * (strength * 0.62);
+    float w1 = sin(dot(worldPos.xz, windDir) * 0.42 - time * 2.15 + seed * 0.15);
+    float w2 = cos(dot(worldPos.xz, perpDir) * 0.68 + time * 1.45 - seed * 0.25) * 0.5;
+    float w3 = sin((worldPos.x + worldPos.z) * 0.22 - time * 1.1) * 0.35;
+    float gust = (w1 + w2 + w3) * 0.55 + 0.45;
 
-    vec2 dirVec = normalize(vec2(cos(phase), sin(phase)));
-    vec2 disp = (dirVec * lean + wDir * push) * h * bendCurve;
+    float flutter = sin(time * 9.5 + seed * 4.7) * tipFlutter * pow(hFactor, 2.4) * 0.22;
 
-    float whip = uTime * speed * 4.4 + phase + (p.x + p.y) * 1.1;
-    disp += vec2(sin(whip), cos(whip * 0.91)) * flutter * (0.4 + gust) * h * bendCurve;
+    vec2 offsetXZ = windDir * (gust * rippleStrength * 0.52 * bendCurve * bladeHeight);
+    offsetXZ += perpDir * (w2 * rippleStrength * 0.20 * bendCurve * bladeHeight + flutter);
 
-    float squash = min(0.42, push * 0.30) * bendCurve;
-
-    if (uViewParams.y > 0.01 && distSq < 676.0) {
-        float pathRad = max(0.25, uViewParams.z);
-        float pathRadSq = pathRad * pathRad;
-        for (int i = 0; i < 64; i++) {
-            vec4 pt = uPushPoints[i];
-            if (pt.w <= 0.001) continue;
-            vec2 diff = p - pt.xz;
-            float d2 = dot(diff, diff);
-            if (d2 < pathRadSq && abs(worldPos.y - pt.y) < 1.35) {
-                float d = max(0.03, sqrt(d2));
-                float f = (1.0 - d / pathRad) * pt.w * uViewParams.y;
-                vec2 outDir = diff / d;
-                disp += outDir * f * h * 1.15 * bendFactor;
-                squash = max(squash, min(0.90, f * 0.85 * bendFactor));
-            }
+    float trampleSquash = 0.0;
+    int count = int(pushCount);
+    for (int i = 0; i < 16; i++) {
+        if (i >= count) break;
+        vec4 pt = uPushPoints[i];
+        vec2 diff = worldPos.xz - pt.xz;
+        float distSq = dot(diff, diff);
+        float rad = pt.w;
+        float radSq = rad * rad;
+        if (distSq < radSq && abs(worldPos.y - pt.y) < 1.8) {
+            float dist = sqrt(max(0.0001, distSq));
+            float pushRatio = (1.0 - (dist / rad)) * trampleForce;
+            vec2 pushDir = (dist > 0.001) ? (diff / dist) : windDir;
+            offsetXZ += pushDir * pushRatio * hFactor * 0.65;
+            trampleSquash = max(trampleSquash, clamp(pushRatio * 0.72, 0.0, 0.82));
         }
     }
 
-    vec3 finalPos = Position;
-    finalPos.x += disp.x;
-    finalPos.z += disp.y;
-    finalPos.y -= h * (1.0 - distScale) * bendFactor;
-    finalPos.y -= h * squash;
+    float swayDist = length(offsetXZ);
+    float squashY = (swayDist * swayDist) / max(0.35, bladeHeight * 2.1);
+    squashY += trampleSquash * bladeHeight * 0.65;
 
-    float sheen = 1.0 + (gust * gust) * sheenStr * 0.28 * bendFactor;
-    vertexColor = vec4(clamp(Color.rgb * sheen, 0.0, 1.0), Color.a);
+    vec3 localPos = Position;
+    localPos.xz += offsetXZ;
+    localPos.y -= squashY * bendCurve;
 
-    gl_Position = ProjMat * ModelViewMat * vec4(finalPos, 1.0);
+    float distToCam = length(Position.xz);
+    float fadeStart = viewRadius * 0.75;
+    float alphaFade = 1.0 - smoothstep(fadeStart, viewRadius, distToCam);
+
+    float sheenBoost = 1.0 + max(0.0, gust - 0.5) * windSheen * hFactor * 0.45;
+    vertexColor = vec4(Color.rgb * sheenBoost, Color.a * alphaFade);
+    texCoord0 = UV0;
+
+    gl_Position = ProjMat * ModelViewMat * vec4(localPos, 1.0);
 }
