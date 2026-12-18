@@ -328,16 +328,16 @@ public class DenseGrassClient implements ClientModInitializer {
         Tessellator tessellator = Tessellator.getInstance();
         BufferBuilder buffer = tessellator.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL);
 
-        int maxTotalStrands = 140000;
+        int maxTotalStrands = 165000;
         double areaApprox = Math.PI * radius * radius;
         int rawStrands = cfg.strandsPerBlock;
         int effectiveStrands = rawStrands;
         if (areaApprox * rawStrands > maxTotalStrands) {
-            effectiveStrands = Math.max(8, (int) (maxTotalStrands / areaApprox));
+            effectiveStrands = Math.max(12, (int) (maxTotalStrands / areaApprox));
         }
 
-        int minYOffset = -Math.min(18, Math.max(8, radius / 3));
-        int maxYOffset = Math.min(22, Math.max(10, radius / 2));
+        int minYOffset = -Math.min(28, Math.max(12, radius / 2));
+        int maxYOffset = Math.min(32, Math.max(14, radius / 2));
         int radiusSq = radius * radius;
 
         BlockPos.Mutable pos = new BlockPos.Mutable();
@@ -374,15 +374,8 @@ public class DenseGrassClient implements ClientModInitializer {
                     }
 
                     foundLayers++;
-                    if (foundLayers > 2) {
+                    if (foundLayers > 3) {
                         break;
-                    }
-
-                    float densityScale = 1.0f;
-                    if (aboveState.isOf(Blocks.PINK_PETALS)) {
-                        densityScale = 0.25f;
-                    } else if (aboveState.isIn(BlockTags.FLOWERS)) {
-                        densityScale = 0.45f;
                     }
 
                     if (cfg.meadowSparsity > 0.001f) {
@@ -392,8 +385,7 @@ public class DenseGrassClient implements ClientModInitializer {
                         }
                     }
 
-                    int blockStrands = Math.max(1, Math.round(effectiveStrands * densityScale));
-                    vertexCount += emitBlockGrass(buffer, world, pos, abovePos, bx, by, bz, blockStrands, cfg);
+                    vertexCount += emitBlockGrass(buffer, world, pos, abovePos, bx, by, bz, effectiveStrands, cfg);
                 }
             }
         }
@@ -414,6 +406,7 @@ public class DenseGrassClient implements ClientModInitializer {
         grassVbo.upload(built);
         VertexBuffer.unbind();
     }
+
     private boolean isValidGround(ClientWorld world, BlockPos pos, BlockState state) {
         return state.isOf(Blocks.GRASS_BLOCK)
             || state.isOf(Blocks.MOSS_BLOCK)
@@ -422,32 +415,39 @@ public class DenseGrassClient implements ClientModInitializer {
     }
 
     private boolean canGrassGrowAbove(ClientWorld world, BlockPos abovePos, BlockState aboveState) {
+        if (aboveState.isIn(BlockTags.SAPLINGS) || aboveState.isIn(BlockTags.CROPS)) {
+            return false;
+        }
         if (!aboveState.isAir()
             && !aboveState.isOf(Blocks.SHORT_GRASS)
             && !aboveState.isOf(Blocks.TALL_GRASS)
             && !aboveState.isOf(Blocks.FERN)
             && !aboveState.isOf(Blocks.LARGE_FERN)
             && !aboveState.isOf(Blocks.PINK_PETALS)
-            && !aboveState.isIn(BlockTags.FLOWERS)) {
+            && !aboveState.isIn(BlockTags.FLOWERS)
+            && !aboveState.isOf(Blocks.SNOW)
+            && !aboveState.isReplaceable()) {
             return false;
         }
         if (aboveState.getBlock() instanceof TallPlantBlock && aboveState.get(TallPlantBlock.HALF) == DoubleBlockHalf.UPPER) {
             return false;
         }
         int skyLight = world.getLightLevel(LightType.SKY, abovePos);
-        return skyLight > 0 || world.isSkyVisible(abovePos);
+        return skyLight >= 4 || world.isSkyVisible(abovePos);
     }
-
     private int emitBlockGrass(BufferBuilder buffer, ClientWorld world, BlockPos groundPos, BlockPos abovePos,
                                int bx, int by, int bz, int count, DenseGrassConfig cfg) {
+        BlockState aboveState = world.getBlockState(abovePos);
+        boolean hasPetalsOrFlowers = aboveState.isOf(Blocks.PINK_PETALS) || aboveState.isIn(BlockTags.FLOWERS);
+
         int biomeColor = cfg.biomeColorSync ? BiomeColors.getGrassColor(world, groundPos) : 0x7CBD6B;
         float baseR = ((biomeColor >> 16) & 0xFF) / 255.0f;
         float baseG = ((biomeColor >> 8) & 0xFF) / 255.0f;
         float baseB = (biomeColor & 0xFF) / 255.0f;
 
-        float rootR = MathHelper.clamp(baseR * 0.66f * cfg.fieldBrightness, 0f, 1f);
-        float rootG = MathHelper.clamp(baseG * 0.70f * cfg.fieldBrightness, 0f, 1f);
-        float rootB = MathHelper.clamp(baseB * 0.62f * cfg.fieldBrightness, 0f, 1f);
+        float rootR = MathHelper.clamp(baseR * 0.58f * cfg.fieldBrightness, 0f, 1f);
+        float rootG = MathHelper.clamp(baseG * 0.64f * cfg.fieldBrightness, 0f, 1f);
+        float rootB = MathHelper.clamp(baseB * 0.52f * cfg.fieldBrightness, 0f, 1f);
 
         float[] tipRgb = computeNaturalTipColor(baseR, baseG, baseB, cfg);
 
@@ -455,11 +455,13 @@ public class DenseGrassClient implements ClientModInitializer {
         int blockLight = world.getLightLevel(LightType.BLOCK, abovePos);
         int packedLight = LightmapTextureManager.pack(blockLight, skyLight);
 
-        float skyFactor = cfg.shaderShadowSync ? (0.35f + 0.65f * (skyLight / 15.0f)) : 1.0f;
+        float skyFactor = cfg.shaderShadowSync ? (0.42f + 0.58f * (skyLight / 15.0f)) : 1.0f;
 
         float waveA = valueNoise2D(bx * 0.085f, bz * 0.085f);
         float waveB = valueNoise2D(bx * 0.21f + 13.7f, bz * 0.21f - 9.2f);
         float heightWave = waveA * 0.65f + waveB * 0.35f;
+
+        float flowAngle = 0.65f + (valueNoise2D(bx * 0.05f, bz * 0.05f) - 0.5f) * 0.65f;
 
         long blockSeed = (bx * 73428767L) ^ (bz * 912931L) ^ (by * 19349663L);
         int vertsEmitted = 0;
@@ -477,14 +479,18 @@ public class DenseGrassClient implements ClientModInitializer {
 
             float heightMul = computeBladeHeightMultiplier(heightWave, rScale, cfg.heightVariance);
             float bladeHeight = Math.max(0.18f, cfg.strandHeight * heightMul);
-            float halfWidth = (0.042f + rScale * 0.018f) * cfg.strandWidth;
-
-            if (cfg.grassStyle == DenseGrassConfig.GrassStyle.WILD_MEADOW) {
-                halfWidth *= (i % 3 == 0) ? 1.32f : 0.82f;
-                bladeHeight *= (i % 4 == 0) ? 1.24f : 0.92f;
+            if (hasPetalsOrFlowers) {
+                bladeHeight *= 0.28f;
             }
 
-            float shadeVar = (0.88f + rScale * 0.18f) * skyFactor;
+            float halfWidth = (0.056f + rScale * 0.024f) * cfg.strandWidth;
+
+            if (cfg.grassStyle == DenseGrassConfig.GrassStyle.WILD_MEADOW) {
+                halfWidth *= (i % 3 == 0) ? 1.35f : 0.85f;
+                bladeHeight *= (i % 4 == 0) ? 1.25f : 0.92f;
+            }
+
+            float shadeVar = (0.90f + rScale * 0.22f) * skyFactor;
             float sRootR = MathHelper.clamp(rootR * shadeVar, 0f, 1f);
             float sRootG = MathHelper.clamp(rootG * shadeVar, 0f, 1f);
             float sRootB = MathHelper.clamp(rootB * shadeVar, 0f, 1f);
@@ -493,11 +499,12 @@ public class DenseGrassClient implements ClientModInitializer {
             float sTipG = MathHelper.clamp(tipRgb[1] * shadeVar, 0f, 1f);
             float sTipB = MathHelper.clamp(tipRgb[2] * shadeVar, 0f, 1f);
 
-            float lean = (0.04f + Math.max(0f, bladeHeight - 1.0f) * 0.14f) * (0.4f + rScale * 0.6f);
+            float bladeYaw = MathHelper.lerp(0.55f, rAngle, flowAngle);
+            float lean = bladeHeight * (0.28f + rScale * 0.24f);
             float seedNormX = (rx - 0.5f) * 2.0f;
             float seedNormY = (rz - 0.5f) * 2.0f;
 
-            emitSegmentedBlade(buffer, wx, wy, wz, halfWidth, bladeHeight, rAngle, lean,
+            emitSegmentedBlade(buffer, wx, wy, wz, halfWidth, bladeHeight, bladeYaw, lean,
                 sRootR, sRootG, sRootB, sTipR, sTipG, sTipB, packedLight, seedNormX, seedNormY, cfg);
             vertsEmitted += 12;
         }
@@ -532,8 +539,8 @@ public class DenseGrassClient implements ClientModInitializer {
             float bendBot = tBot * tBot * lean;
             float bendTop = tTop * tTop * lean;
 
-            float yBot = y + height * tBot;
-            float yTop = y + height * tTop;
+            float yBot = y + height * tBot * (1.0f - 0.14f * tBot);
+            float yTop = y + height * tTop * (1.0f - 0.14f * tTop);
 
             float cxBot = x + leanDirX * bendBot;
             float czBot = z + leanDirZ * bendBot;
@@ -576,23 +583,21 @@ public class DenseGrassClient implements ClientModInitializer {
         }
         float varNorm = MathHelper.clamp((variance - 1.0f) / 99.0f, 0.0f, 1.0f);
         float maxSpike = 1.0f + (float) Math.pow(varNorm, 0.75) * 4.5f;
-        float waveBoost = MathHelper.lerp(heightWave, 0.65f, 1.0f + varNorm * 1.65f);
+        float waveBoost = MathHelper.lerp(heightWave, 0.68f, 1.0f + varNorm * 1.65f);
         if (rScale > 0.88f) {
             float giantFactor = (rScale - 0.88f) / 0.12f;
             return waveBoost * (1.0f + giantFactor * (maxSpike - 1.0f) * 0.55f);
         }
-        return waveBoost * (0.75f + rScale * 0.45f);
+        return waveBoost * (0.78f + rScale * 0.45f);
     }
 
     private float[] computeNaturalTipColor(float baseR, float baseG, float baseB, DenseGrassConfig cfg) {
         float[] hsv = rgbToHsv(baseR, baseG, baseB);
-        float hueShiftNorm = MathHelper.clamp(cfg.hueShiftDeg / 360.0f, -0.04f, 0.04f);
-        float targetHue = MathHelper.clamp(hsv[0] + hueShiftNorm * 0.45f, 0.23f, 0.36f);
-        float targetSat = MathHelper.clamp(hsv[1] * 0.94f, 0.35f, 0.82f);
-        float targetVal = MathHelper.clamp(hsv[2] * cfg.tipBrightness * cfg.fieldBrightness, 0.25f, 1.0f);
-        float[] rgb = hsvToRgb(targetHue, targetSat, targetVal);
-        rgb[0] = Math.min(rgb[0], rgb[1] * 0.92f);
-        return rgb;
+        float hueShiftNorm = MathHelper.clamp(cfg.hueShiftDeg / 360.0f, -0.05f, 0.05f);
+        float targetHue = MathHelper.clamp(hsv[0] - Math.abs(hueShiftNorm) * 0.55f, 0.21f, 0.34f);
+        float targetSat = MathHelper.clamp(hsv[1] * 1.06f, 0.42f, 0.86f);
+        float targetVal = MathHelper.clamp(hsv[2] * cfg.tipBrightness * cfg.fieldBrightness * 1.08f, 0.30f, 1.0f);
+        return hsvToRgb(targetHue, targetSat, targetVal);
     }
     private void ensureTextures(MinecraftClient client) {
         if (texturesBuilt) {
