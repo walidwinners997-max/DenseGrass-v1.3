@@ -43,6 +43,7 @@ public class DenseGrassConfig {
     public float rippleStrength = 0.65f;
     public float tipFlutter = 0.30f;
     public float windSheen = 0.35f;
+    public boolean windParticles = true;
 
     // 5. Grass Customization
     public int strandsPerBlock = 72;
@@ -80,6 +81,7 @@ public class DenseGrassConfig {
         this.rippleStrength = o.rippleStrength;
         this.tipFlutter = o.tipFlutter;
         this.windSheen = o.windSheen;
+        this.windParticles = o.windParticles;
         this.strandsPerBlock = o.strandsPerBlock;
         this.strandHeight = o.strandHeight;
         this.heightVariance = o.heightVariance;
