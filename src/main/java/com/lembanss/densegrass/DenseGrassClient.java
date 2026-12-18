@@ -195,7 +195,7 @@ public class DenseGrassClient implements ClientModInitializer {
     }
     private void onRenderWorld(WorldRenderContext context) {
         DenseGrassConfig cfg = DenseGrassConfig.get();
-        MinecraftClient client = MinecraftClient.get();
+        MinecraftClient client = MinecraftClient.getInstance();
         if (!cfg.enabled || client.world == null || client.player == null || grassShader == null) {
             return;
         }
