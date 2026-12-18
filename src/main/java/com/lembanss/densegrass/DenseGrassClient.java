@@ -21,11 +21,11 @@ import net.minecraft.client.gl.VertexBuffer;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BuiltBuffer;
 import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
+import net.minecraft.client.util.BufferAllocator;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
@@ -39,6 +39,9 @@ import net.minecraft.world.World;
 import org.joml.Matrix4f;
 
 import java.util.Arrays;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 public class DenseGrassClient implements ClientModInitializer {
 
@@ -49,6 +52,25 @@ public class DenseGrassClient implements ClientModInitializer {
     private static ShaderProgram grassShader;
     private static VertexBuffer grassVbo;
     private static int builtBladeCount = 0;
+
+    private static final class PendingMesh {
+        final BuiltBuffer buffer;
+        final BufferAllocator allocator;
+        final int bladeCount;
+        final float ax, ay, az;
+
+        PendingMesh(BuiltBuffer buffer, BufferAllocator allocator, int bladeCount, float ax, float ay, float az) {
+            this.buffer = buffer;
+            this.allocator = allocator;
+            this.bladeCount = bladeCount;
+            this.ax = ax;
+            this.ay = ay;
+            this.az = az;
+        }
+    }
+
+    private static final AtomicBoolean isBuilding = new AtomicBoolean(false);
+    private static final AtomicReference<PendingMesh> readyMesh = new AtomicReference<>(null);
 
     private static int lastCenterX = Integer.MIN_VALUE;
     private static int lastCenterY = Integer.MIN_VALUE;
@@ -161,16 +183,26 @@ public class DenseGrassClient implements ClientModInitializer {
 
         long cfgHash = hashConfig(cfg);
         if (rebuildTimer > 0) rebuildTimer--;
-        boolean moved = Math.abs(px - lastCenterX) >= 5 || Math.abs(py - lastCenterY) >= 4 || Math.abs(pz - lastCenterZ) >= 5;
+        boolean moved = Math.abs(px - lastCenterX) >= 8 || Math.abs(py - lastCenterY) >= 5 || Math.abs(pz - lastCenterZ) >= 8;
 
-        if (dirtyFlag || cfgHash != lastConfigHash || (rebuildTimer == 0 && moved)) {
-            buildGrassVbo(client.world, px, py, pz, cfg);
+        if (!isBuilding.get() && (dirtyFlag || cfgHash != lastConfigHash || (rebuildTimer == 0 && moved))) {
             lastCenterX = px;
             lastCenterY = py;
             lastCenterZ = pz;
             lastConfigHash = cfgHash;
             dirtyFlag = false;
-            rebuildTimer = 10;
+            rebuildTimer = 12;
+
+            final World worldRef = client.world;
+            final DenseGrassConfig cfgCopy = cfg.copy();
+            isBuilding.set(true);
+            CompletableFuture.runAsync(() -> {
+                try {
+                    buildGrassVboAsync(worldRef, px, py, pz, cfgCopy);
+                } finally {
+                    isBuilding.set(false);
+                }
+            });
         }
     }
 
@@ -207,12 +239,7 @@ public class DenseGrassClient implements ClientModInitializer {
         prevStepX = x;
         prevStepZ = z;
     }
-    private void buildGrassVbo(World world, int cx, int cy, int cz, DenseGrassConfig cfg) {
-        builtBladeCount = 0;
-        anchorX = cx;
-        anchorY = cy;
-        anchorZ = cz;
-
+    private void buildGrassVboAsync(World world, int cx, int cy, int cz, DenseGrassConfig cfg) {
         int radius = MathHelper.clamp(cfg.viewRadiusBlocks, 16, 96);
         int radSq = radius * radius;
         int targetPerBlock = MathHelper.clamp(cfg.strandsPerBlock, 8, 220);
@@ -222,10 +249,11 @@ public class DenseGrassClient implements ClientModInitializer {
         float reach = MathHelper.clamp(cfg.tipColorReach, 0.0f, 0.70f);
         float curvePow = MathHelper.clamp(cfg.gradientCurve, 0.30f, 3.00f);
 
-        Tessellator tessellator = Tessellator.getInstance();
-        BufferBuilder buf = tessellator.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL);
-
-        int maxTotalBlades = 220000;
+        int maxTotalBlades = 180000;
+        BufferAllocator allocator = new BufferAllocator(4 * 1024 * 1024);
+        BufferBuilder buf = new BufferBuilder(allocator, VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL);
+        BlockPos.Mutable localPos = new BlockPos.Mutable();
+        int blades = 0;
 
         for (int ox = -radius; ox <= radius; ox++) {
             for (int oz = -radius; oz <= radius; oz++) {
@@ -244,12 +272,12 @@ public class DenseGrassClient implements ClientModInitializer {
                 int foundLayers = 0;
                 for (int dy = 20; dy >= -20; dy--) {
                     int by = cy + dy;
-                    if (!isValidGrassSurface(world, bx, by, bz)) continue;
+                    if (!isValidGrassSurfaceSafe(world, localPos, bx, by, bz)) continue;
                     foundLayers++;
                     if (foundLayers > 2) break;
 
-                    MUT_POS.set(bx, by + 1, bz);
-                    boolean hasPetals = world.getBlockState(MUT_POS).isOf(Blocks.PINK_PETALS);
+                    localPos.set(bx, by + 1, bz);
+                    boolean hasPetals = world.getBlockState(localPos).isOf(Blocks.PINK_PETALS);
 
                     int count = distSq > 900 ? Math.max(4, targetPerBlock / 6) : (distSq > 256 ? Math.max(8, targetPerBlock / 3) : targetPerBlock);
                     if (hasPetals) count = Math.max(6, count / 3);
@@ -264,7 +292,7 @@ public class DenseGrassClient implements ClientModInitializer {
 
                         int inClump = (count / clumpCount) + (c == 0 ? (count % clumpCount) : 0);
                         for (int b = 0; b != inClump; b++) {
-                            if (builtBladeCount >= maxTotalBlades) break;
+                            if (blades >= maxTotalBlades) break;
                             long s = mix(cSeed, (b + 1L) * 2654435761L);
 
                             float rNorm = (nextFloat(s, 1) + nextFloat(s, 2)) * 0.5f;
@@ -276,15 +304,15 @@ public class DenseGrassClient implements ClientModInitializer {
 
                             int realBx = MathHelper.floor(wx);
                             int realBz = MathHelper.floor(wz);
-                            int realBy = (realBx == bx && realBz == bz) ? by : findNearbyGrass(world, realBx, by, realBz);
+                            int realBy = (realBx == bx && realBz == bz) ? by : findNearbyGrassSafe(world, localPos, realBx, by, realBz);
                             if (realBy == Integer.MIN_VALUE) continue;
 
                             float localX = wx - realBx;
                             float localZ = wz - realBz;
-                            if (0.05f > localX && !isValidGrassSurface(world, realBx - 1, realBy, realBz)) wx = realBx + 0.05f;
-                            if (localX > 0.95f && !isValidGrassSurface(world, realBx + 1, realBy, realBz)) wx = realBx + 0.95f;
-                            if (0.05f > localZ && !isValidGrassSurface(world, realBx, realBy, realBz - 1)) wz = realBz + 0.05f;
-                            if (localZ > 0.95f && !isValidGrassSurface(world, realBx, realBy, realBz + 1)) wz = realBz + 0.95f;
+                            if (0.05f > localX && !isValidGrassSurfaceSafe(world, localPos, realBx - 1, realBy, realBz)) wx = realBx + 0.05f;
+                            if (localX > 0.95f && !isValidGrassSurfaceSafe(world, localPos, realBx + 1, realBy, realBz)) wx = realBx + 0.95f;
+                            if (0.05f > localZ && !isValidGrassSurfaceSafe(world, localPos, realBx, realBy, realBz - 1)) wz = realBz + 0.05f;
+                            if (localZ > 0.95f && !isValidGrassSurfaceSafe(world, localPos, realBx, realBy, realBz + 1)) wz = realBz + 0.95f;
 
                             float ang = nextFloat(s, 4) * 6.283185f;
                             float waveScale = 1.0f + (heightWave - 0.5f) * (varNorm * 2.2f);
@@ -308,10 +336,10 @@ public class DenseGrassClient implements ClientModInitializer {
                             float sinA = MathHelper.sin(ang);
                             float cosA = MathHelper.cos(ang);
 
-                            emitOriginalArcBlade(buf, world, realBx, realBy + 1, realBz,
-                                wx - anchorX, (realBy + 0.96f) - anchorY, wz - anchorZ,
+                            emitOriginalArcBlade(buf, world, localPos, realBx, realBy + 1, realBz,
+                                wx - cx, (realBy + 0.96f) - cy, wz - cz,
                                 h, w, sinA, cosA, lean, phase, nextFloat(s, 12), reach, curvePow, cfg);
-                            builtBladeCount++;
+                            blades++;
                         }
                     }
                 }
@@ -319,28 +347,24 @@ public class DenseGrassClient implements ClientModInitializer {
         }
 
         BuiltBuffer built = buf.endNullable();
-        if (built == null || builtBladeCount == 0) {
-            if (grassVbo != null) {
-                grassVbo.close();
-                grassVbo = null;
-            }
+        if (built == null || blades == 0) {
+            allocator.close();
             return;
         }
 
-        if (grassVbo == null) {
-            grassVbo = new VertexBuffer(VertexBuffer.Usage.STATIC);
+        PendingMesh prev = readyMesh.getAndSet(new PendingMesh(built, allocator, blades, cx, cy, cz));
+        if (prev != null) {
+            prev.buffer.close();
+            prev.allocator.close();
         }
-        grassVbo.bind();
-        grassVbo.upload(built);
-        VertexBuffer.unbind();
     }
-    private void emitOriginalArcBlade(BufferBuilder buf, World world, int bx, int by, int bz,
+    private void emitOriginalArcBlade(BufferBuilder buf, World world, BlockPos.Mutable pos, int bx, int by, int bz,
                                       float relX, float relY, float relZ,
                                       float h, float w, float sinA, float cosA,
                                       float lean, float phase, float shadeVar,
                                       float reach, float curvePow, DenseGrassConfig cfg) {
-        MUT_POS.set(bx, by, bz);
-        int grassCol = cfg.biomeColorSync ? BiomeColors.getGrassColor(world, MUT_POS) : 0x7CBD6B;
+        pos.set(bx, by, bz);
+        int grassCol = cfg.biomeColorSync ? BiomeColors.getGrassColor(world, pos) : 0x7CBD6B;
 
         float r = ((grassCol >> 16) & 0xFF) / 255.0f;
         float g = ((grassCol >> 8) & 0xFF) / 255.0f;
@@ -348,7 +372,7 @@ public class DenseGrassClient implements ClientModInitializer {
 
         float shade = 1.0f;
         if (cfg.shaderShadowSync) {
-            shade = 0.62f + (world.getLightLevel(LightType.SKY, MUT_POS) / 15.0f) * 0.38f;
+            shade = 0.62f + (world.getLightLevel(LightType.SKY, pos) / 15.0f) * 0.38f;
         }
 
         float bladeShade = 0.88f + shadeVar * 0.18f;
@@ -400,26 +424,41 @@ public class DenseGrassClient implements ClientModInitializer {
         buf.vertex(x3 - px, y3, z3 - pz).color(r1, g1, b1, 1.0f).texture(0.05f, 0.02f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(phase, 0f, h);
     }
 
-    private boolean isValidGrassSurface(World world, int bx, int y, int bz) {
-        MUT_POS.set(bx, y, bz);
-        BlockState ground = world.getBlockState(MUT_POS);
+    private boolean isValidGrassSurfaceSafe(World world, BlockPos.Mutable pos, int bx, int y, int bz) {
+        pos.set(bx, y, bz);
+        BlockState ground = world.getBlockState(pos);
         if (!ground.isOf(Blocks.GRASS_BLOCK) && !ground.isOf(Blocks.MOSS_BLOCK)) return false;
 
-        MUT_POS.set(bx, y + 1, bz);
-        if (world.getLightLevel(LightType.SKY, MUT_POS) == 0 && !world.isSkyVisible(MUT_POS)) return false;
-        BlockState above = world.getBlockState(MUT_POS);
+        pos.set(bx, y + 1, bz);
+        if (world.getLightLevel(LightType.SKY, pos) == 0 && !world.isSkyVisible(pos)) return false;
+        BlockState above = world.getBlockState(pos);
         if (!above.getFluidState().isEmpty()) return false;
         return above.isAir() || above.isOf(Blocks.SHORT_GRASS) || above.isOf(Blocks.TALL_GRASS)
                 || above.isOf(Blocks.FERN) || above.isOf(Blocks.LARGE_FERN) || above.isOf(Blocks.PINK_PETALS);
     }
 
-    private int findNearbyGrass(World world, int bx, int baseY, int bz) {
+    private int findNearbyGrassSafe(World world, BlockPos.Mutable pos, int bx, int baseY, int bz) {
         for (int dy = 1; dy >= -1; dy--) {
-            if (isValidGrassSurface(world, bx, baseY + dy, bz)) return baseY + dy;
+            if (isValidGrassSurfaceSafe(world, pos, bx, baseY + dy, bz)) return baseY + dy;
         }
         return Integer.MIN_VALUE;
     }
     private void onRenderWorld(WorldRenderContext context) {
+        PendingMesh mesh = readyMesh.getAndSet(null);
+        if (mesh != null) {
+            if (grassVbo == null) {
+                grassVbo = new VertexBuffer(VertexBuffer.Usage.STATIC);
+            }
+            grassVbo.bind();
+            grassVbo.upload(mesh.buffer);
+            VertexBuffer.unbind();
+            mesh.allocator.close();
+            builtBladeCount = mesh.bladeCount;
+            anchorX = mesh.ax;
+            anchorY = mesh.ay;
+            anchorZ = mesh.az;
+        }
+
         DenseGrassConfig cfg = DenseGrassConfig.get();
         MinecraftClient client = MinecraftClient.getInstance();
         if (!cfg.enabled || grassVbo == null || builtBladeCount == 0 || grassShader == null || context.world() == null || context.camera() == null) {
