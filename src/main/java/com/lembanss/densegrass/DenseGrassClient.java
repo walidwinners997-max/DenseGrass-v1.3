@@ -63,7 +63,8 @@ public class DenseGrassClient implements ClientModInitializer {
     private static final float[] B_MAX_X = new float[MAX_BLADES];
     private static final float[] B_MIN_Z = new float[MAX_BLADES];
     private static final float[] B_MAX_Z = new float[MAX_BLADES];
-    private static final int[] B_LIGHT = new int[MAX_BLADES];
+    private static final byte[] B_SKY_L = new byte[MAX_BLADES];
+    private static final byte[] B_BLK_L = new byte[MAX_BLADES];
     private static final long[] B_BLOCK_KEY = new long[MAX_BLADES];
     private static int bladeCount = 0;
 
@@ -348,7 +349,8 @@ public class DenseGrassClient implements ClientModInitializer {
         B_MAX_X[dst] = B_MAX_X[src];
         B_MIN_Z[dst] = B_MIN_Z[src];
         B_MAX_Z[dst] = B_MAX_Z[src];
-        B_LIGHT[dst] = B_LIGHT[src];
+        B_SKY_L[dst] = B_SKY_L[src];
+        B_BLK_L[dst] = B_BLK_L[src];
         B_BLOCK_KEY[dst] = B_BLOCK_KEY[src];
     }
 
@@ -526,9 +528,14 @@ public class DenseGrassClient implements ClientModInitializer {
         float g = ((grassCol >> 8) & 0xFF) / 255.0f;
         float b = (grassCol & 0xFF) / 255.0f;
 
+        int skyLight = world.getLightLevel(LightType.SKY, MUT_POS);
+        int blockLight = world.getLightLevel(LightType.BLOCK, MUT_POS);
+        B_SKY_L[idx] = (byte) skyLight;
+        B_BLK_L[idx] = (byte) blockLight;
+
         float shade = 1.0f;
         if (cfg.shaderShadowSync) {
-            shade = 0.62f + (world.getLightLevel(LightType.SKY, MUT_POS) / 15.0f) * 0.38f;
+            shade = 0.62f + (skyLight / 15.0f) * 0.38f;
         }
 
         float bladeShade = 0.88f + shadeVar * 0.18f;
@@ -542,8 +549,6 @@ public class DenseGrassClient implements ClientModInitializer {
         B_R1[idx] = MathHelper.clamp((r * (1.0f + warmShift)) * bright, 0.0f, 1.0f);
         B_G1[idx] = MathHelper.clamp((g * (1.0f + Math.abs(warmShift) * 0.45f)) * bright, 0.0f, 1.0f);
         B_B1[idx] = MathHelper.clamp((b * (1.0f - warmShift * 0.5f)) * bright, 0.0f, 1.0f);
-
-        B_LIGHT[idx] = cfg.enableNightLighting ? WorldRenderer.getLightmapCoordinates(world, MUT_POS) : LightmapTextureManager.MAX_LIGHT_COORDINATE;
     }
     private void onRenderWorld(WorldRenderContext context) {
         DenseGrassConfig cfg = DenseGrassConfig.get();
@@ -564,6 +569,8 @@ public class DenseGrassClient implements ClientModInitializer {
         double rawWave = Math.sin(tSec * 0.25) * Math.cos(tSec * 0.11);
         double gustFactor = cfg.enableWindGusts ? Math.pow(Math.max(0.0, rawWave), 6.0) : 0.0;
         currentGustStrength = gustFactor;
+
+        float skyDarkness = context.world().getSkyBrightness(1.0f);
 
         float speed = cfg.rippleSpeed * 3.8f * (1.0f + (float) (gustFactor * 2.2f));
         float strength = cfg.rippleStrength * (1.0f + (float) (gustFactor * 1.6f));
@@ -588,10 +595,9 @@ public class DenseGrassClient implements ClientModInitializer {
         RenderSystem.setShaderTexture(0, isBand ? TEX_RIBBON : TEX_SILK);
         GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
         GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
-        MinecraftClient.getInstance().gameRenderer.getLightmapTextureManager().enable();
-RenderSystem.setShader(GameRenderer::getPositionTexLightmapColorProgram);
+        RenderSystem.setShader(GameRenderer::getPositionTexColorProgram);
 
-        BufferBuilder buf = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR_LIGHT);
+        BufferBuilder buf = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
         int drawn = 0;
 
         for (int i = 0; i != bladeCount; i++) {
@@ -624,10 +630,24 @@ RenderSystem.setShader(GameRenderer::getPositionTexLightmapColorProgram);
             float bendZ = (sinA * B_LEAN[i] * 0.65f + totalWind * 0.54f) * h;
             float squash = Math.min(0.40f, totalWind * 0.32f);
 
+            float lightMulR = 1.0f, lightMulG = 1.0f, lightMulB = 1.0f;
+            if (cfg.enableNightLighting) {
+                float skyLvl = (B_SKY_L[i] / 15.0f) * skyDarkness;
+                float blkLvl = B_BLK_L[i] / 15.0f;
+                float combined = Math.max(0.14f, Math.max(skyLvl, blkLvl));
+                float warmTorch = Math.max(0.0f, blkLvl - skyLvl);
+                lightMulR = Math.min(1.0f, combined + warmTorch * 0.14f);
+                lightMulG = Math.min(1.0f, combined + warmTorch * 0.05f);
+                lightMulB = Math.min(1.0f, combined * (1.0f - warmTorch * 0.12f));
+            }
+
             float sheen = 1.0f + gustPush * sheenStr * 0.25f;
-            float r1 = Math.min(1.0f, B_R1[i] * sheen);
-            float g1c = Math.min(1.0f, B_G1[i] * sheen);
-            float b1 = Math.min(1.0f, B_B1[i] * sheen);
+            float r0 = B_R0[i] * lightMulR;
+            float g0 = B_G0[i] * lightMulG;
+            float b0 = B_B0[i] * lightMulB;
+            float r1 = Math.min(1.0f, B_R1[i] * sheen) * lightMulR;
+            float g1c = Math.min(1.0f, B_G1[i] * sheen) * lightMulG;
+            float b1 = Math.min(1.0f, B_B1[i] * sheen) * lightMulB;
 
             if (cfg.carvedFootpath && 625.0f > distSq) {
                 for (int e = 0; e != entCount; e++) {
@@ -678,25 +698,24 @@ RenderSystem.setShader(GameRenderer::getPositionTexLightmapColorProgram);
 
             int lod = distSq > 484.0f ? 2 : (distSq > 64.0f ? 1 : 0);
             drawTexturedArcBlade(buf, mat, bx, by, bz, h * (1.0f - squash), w, sinA, cosA, bendX, bendZ,
-                    flutX, flutZ, B_R0[i], B_G0[i], B_B0[i], r1, g1c, b1, B_LIGHT[i], reach, curvePow, lod);
+                    flutX, flutZ, r0, g0, b0, r1, g1c, b1, reach, curvePow, lod);
             drawn++;
         }
 
         if (drawn > 0) BufferRenderer.drawWithGlobalProgram(buf.end());
         RenderSystem.enableCull();
-        MinecraftClient.getInstance().gameRenderer.getLightmapTextureManager().disable();
         matrices.pop();
     }
     private static void drawTexturedArcBlade(BufferBuilder buf, Matrix4f mat, float bx, float by, float bz,
                                              float h, float w, float sinA, float cosA, float bendX, float bendZ,
                                              float flutX, float flutZ, float r0, float g0, float b0,
-                                             float r1, float g1, float b1, int light, float reach, float curvePow, int lod) {
+                                             float r1, float g1, float b1, float reach, float curvePow, int lod) {
         float px = -sinA * w, pz = cosA * w;
         if (lod == 2) {
-            buf.vertex(mat, bx - px, by, bz - pz).texture(0.05f, 0.98f).color(r0, g0, b0, 1.0f).light(light);
-            buf.vertex(mat, bx + px, by, bz + pz).texture(0.95f, 0.98f).color(r0, g0, b0, 1.0f).light(light);
-            buf.vertex(mat, bx + bendX + flutX + px, by + h, bz + bendZ + flutZ + pz).texture(0.95f, 0.02f).color(r1, g1, b1, 1.0f).light(light);
-            buf.vertex(mat, bx + bendX + flutX - px, by + h, bz + bendZ + flutZ - pz).texture(0.05f, 0.02f).color(r1, g1, b1, 1.0f).light(light);
+            buf.vertex(mat, bx - px, by, bz - pz).texture(0.05f, 0.98f).color(r0, g0, b0, 1.0f);
+            buf.vertex(mat, bx + px, by, bz + pz).texture(0.95f, 0.98f).color(r0, g0, b0, 1.0f);
+            buf.vertex(mat, bx + bendX + flutX + px, by + h, bz + bendZ + flutZ + pz).texture(0.95f, 0.02f).color(r1, g1, b1, 1.0f);
+            buf.vertex(mat, bx + bendX + flutX - px, by + h, bz + bendZ + flutZ - pz).texture(0.05f, 0.02f).color(r1, g1, b1, 1.0f);
             return;
         }
 
@@ -709,15 +728,15 @@ RenderSystem.setShader(GameRenderer::getPositionTexLightmapColorProgram);
             float xm = bx + bendX * 0.42f, ym = by + h * 0.55f, zm = bz + bendZ * 0.42f;
             float xt = bx + bendX + flutX, yt = by + h,         zt = bz + bendZ + flutZ;
 
-            buf.vertex(mat, bx - px, by, bz - pz).texture(0.05f, 0.98f).color(r0, g0, b0, 1.0f).light(light);
-            buf.vertex(mat, bx + px, by, bz + pz).texture(0.95f, 0.98f).color(r0, g0, b0, 1.0f).light(light);
-            buf.vertex(mat, xm + px, ym, zm + pz).texture(0.95f, 0.45f).color(rB, gB, bB, 1.0f).light(light);
-            buf.vertex(mat, xm - px, ym, zm - pz).texture(0.05f, 0.45f).color(rB, gB, bB, 1.0f).light(light);
+            buf.vertex(mat, bx - px, by, bz - pz).texture(0.05f, 0.98f).color(r0, g0, b0, 1.0f);
+            buf.vertex(mat, bx + px, by, bz + pz).texture(0.95f, 0.98f).color(r0, g0, b0, 1.0f);
+            buf.vertex(mat, xm + px, ym, zm + pz).texture(0.95f, 0.45f).color(rB, gB, bB, 1.0f);
+            buf.vertex(mat, xm - px, ym, zm - pz).texture(0.05f, 0.45f).color(rB, gB, bB, 1.0f);
 
-            buf.vertex(mat, xm - px, ym, zm - pz).texture(0.05f, 0.45f).color(rB, gB, bB, 1.0f).light(light);
-            buf.vertex(mat, xm + px, ym, zm + pz).texture(0.95f, 0.45f).color(rB, gB, bB, 1.0f).light(light);
-            buf.vertex(mat, xt + px, yt, zt + pz).texture(0.95f, 0.02f).color(r1, g1, b1, 1.0f).light(light);
-            buf.vertex(mat, xt - px, yt, zt - pz).texture(0.05f, 0.02f).color(r1, g1, b1, 1.0f).light(light);
+            buf.vertex(mat, xm - px, ym, zm - pz).texture(0.05f, 0.45f).color(rB, gB, bB, 1.0f);
+            buf.vertex(mat, xm + px, ym, zm + pz).texture(0.95f, 0.45f).color(rB, gB, bB, 1.0f);
+            buf.vertex(mat, xt + px, yt, zt + pz).texture(0.95f, 0.02f).color(r1, g1, b1, 1.0f);
+            buf.vertex(mat, xt - px, yt, zt - pz).texture(0.05f, 0.02f).color(r1, g1, b1, 1.0f);
             return;
         }
 
@@ -729,20 +748,20 @@ RenderSystem.setShader(GameRenderer::getPositionTexLightmapColorProgram);
         float x2 = bx + bendX * 0.50f, y2 = by + h * f2, z2 = bz + bendZ * 0.50f;
         float x3 = bx + bendX + flutX, y3 = by + h,      z3 = bz + bendZ + flutZ;
 
-        buf.vertex(mat, bx - px, by, bz - pz).texture(0.05f, 0.98f).color(r0, g0, b0, 1.0f).light(light);
-        buf.vertex(mat, bx + px, by, bz + pz).texture(0.95f, 0.98f).color(r0, g0, b0, 1.0f).light(light);
-        buf.vertex(mat, x1 + px, y1, z1 + pz).texture(0.95f, 0.64f).color(rA, gA, bA, 1.0f).light(light);
-        buf.vertex(mat, x1 - px, y1, z1 - pz).texture(0.05f, 0.64f).color(rA, gA, bA, 1.0f).light(light);
+        buf.vertex(mat, bx - px, by, bz - pz).texture(0.05f, 0.98f).color(r0, g0, b0, 1.0f);
+        buf.vertex(mat, bx + px, by, bz + pz).texture(0.95f, 0.98f).color(r0, g0, b0, 1.0f);
+        buf.vertex(mat, x1 + px, y1, z1 + pz).texture(0.95f, 0.64f).color(rA, gA, bA, 1.0f);
+        buf.vertex(mat, x1 - px, y1, z1 - pz).texture(0.05f, 0.64f).color(rA, gA, bA, 1.0f);
 
-        buf.vertex(mat, x1 - px, y1, z1 - pz).texture(0.05f, 0.64f).color(rA, gA, bA, 1.0f).light(light);
-        buf.vertex(mat, x1 + px, y1, z1 + pz).texture(0.95f, 0.64f).color(rA, gA, bA, 1.0f).light(light);
-        buf.vertex(mat, x2 + px, y2, z2 + pz).texture(0.95f, 0.28f).color(rB, gB, bB, 1.0f).light(light);
-        buf.vertex(mat, x2 - px, y2, z2 - pz).texture(0.05f, 0.28f).color(rB, gB, bB, 1.0f).light(light);
+        buf.vertex(mat, x1 - px, y1, z1 - pz).texture(0.05f, 0.64f).color(rA, gA, bA, 1.0f);
+        buf.vertex(mat, x1 + px, y1, z1 + pz).texture(0.95f, 0.64f).color(rA, gA, bA, 1.0f);
+        buf.vertex(mat, x2 + px, y2, z2 + pz).texture(0.95f, 0.28f).color(rB, gB, bB, 1.0f);
+        buf.vertex(mat, x2 - px, y2, z2 - pz).texture(0.05f, 0.28f).color(rB, gB, bB, 1.0f);
 
-        buf.vertex(mat, x2 - px, y2, z2 - pz).texture(0.05f, 0.28f).color(rB, gB, bB, 1.0f).light(light);
-        buf.vertex(mat, x2 + px, y2, z2 + pz).texture(0.95f, 0.28f).color(rB, gB, bB, 1.0f).light(light);
-        buf.vertex(mat, x3 + px, y3, z3 + pz).texture(0.95f, 0.02f).color(r1, g1, b1, 1.0f).light(light);
-        buf.vertex(mat, x3 - px, y3, z3 - pz).texture(0.05f, 0.02f).color(r1, g1, b1, 1.0f).light(light);
+        buf.vertex(mat, x2 - px, y2, z2 - pz).texture(0.05f, 0.28f).color(rB, gB, bB, 1.0f);
+        buf.vertex(mat, x2 + px, y2, z2 + pz).texture(0.95f, 0.28f).color(rB, gB, bB, 1.0f);
+        buf.vertex(mat, x3 + px, y3, z3 + pz).texture(0.95f, 0.02f).color(r1, g1, b1, 1.0f);
+        buf.vertex(mat, x3 - px, y3, z3 - pz).texture(0.05f, 0.02f).color(r1, g1, b1, 1.0f);
     }
 
     private static long hashConfig(DenseGrassConfig cfg) {
