@@ -43,7 +43,7 @@ public class DenseGrassClient implements ClientModInitializer {
     private static final Identifier TEX_RIBBON = Identifier.of("densegrass", "dynamic/ribbon_blade");
     private static boolean texturesBuilt = false;
 
-    private static final int MAX_BLADES = 400000;
+    private static final int MAX_BLADES = 320000;
     private static final float[] B_X = new float[MAX_BLADES];
     private static final float[] B_Y = new float[MAX_BLADES];
     private static final float[] B_Z = new float[MAX_BLADES];
@@ -59,6 +59,8 @@ public class DenseGrassClient implements ClientModInitializer {
     private static final float[] B_R1 = new float[MAX_BLADES];
     private static final float[] B_G1 = new float[MAX_BLADES];
     private static final float[] B_B1 = new float[MAX_BLADES];
+    private static final float[] B_M1 = new float[MAX_BLADES];
+    private static final float[] B_M2 = new float[MAX_BLADES];
     private static final float[] B_MIN_X = new float[MAX_BLADES];
     private static final float[] B_MAX_X = new float[MAX_BLADES];
     private static final float[] B_MIN_Z = new float[MAX_BLADES];
@@ -79,14 +81,20 @@ public class DenseGrassClient implements ClientModInitializer {
     private static boolean lastReplaceVanilla = true;
     private static volatile boolean dirtyFlag = true;
 
-    private static final int MAX_ENT = 64;
-    private static final float[] ENT_X = new float[MAX_ENT];
-    private static final float[] ENT_Y = new float[MAX_ENT];
-    private static final float[] ENT_Z = new float[MAX_ENT];
-    private static final float[] ENT_R = new float[MAX_ENT];
-    private static int entCount = 0;
+    // Unified fast push pool (entities + trails + impulses) computed once per tick!
+    private static final int MAX_ACTIVE_PUSH = 72;
+    private static final float[] AP_X = new float[MAX_ACTIVE_PUSH];
+    private static final float[] AP_Y = new float[MAX_ACTIVE_PUSH];
+    private static final float[] AP_Z = new float[MAX_ACTIVE_PUSH];
+    private static final float[] AP_DX = new float[MAX_ACTIVE_PUSH];
+    private static final float[] AP_DZ = new float[MAX_ACTIVE_PUSH];
+    private static final float[] AP_RAD = new float[MAX_ACTIVE_PUSH];
+    private static final float[] AP_RAD_SQ = new float[MAX_ACTIVE_PUSH];
+    private static final float[] AP_STR = new float[MAX_ACTIVE_PUSH];
+    private static final byte[] AP_TYPE = new byte[MAX_ACTIVE_PUSH]; // 0=radial, 1=path_side, 2=directional_impulse
+    private static int activePushCount = 0;
 
-    private static final int MAX_TRAIL = 150;
+    private static final int MAX_TRAIL = 120;
     private static final float[] TR_X = new float[MAX_TRAIL];
     private static final float[] TR_Y = new float[MAX_TRAIL];
     private static final float[] TR_Z = new float[MAX_TRAIL];
@@ -96,7 +104,7 @@ public class DenseGrassClient implements ClientModInitializer {
     private static int trailIdx = 0;
     private static double prevStepX = 0.0, prevStepZ = 0.0;
 
-    private static final int MAX_ENT_TRAIL = 220;
+    private static final int MAX_ENT_TRAIL = 120;
     private static final float[] ETR_X = new float[MAX_ENT_TRAIL];
     private static final float[] ETR_Y = new float[MAX_ENT_TRAIL];
     private static final float[] ETR_Z = new float[MAX_ENT_TRAIL];
@@ -104,7 +112,7 @@ public class DenseGrassClient implements ClientModInitializer {
     private static final long[] ETR_TICK = new long[MAX_ENT_TRAIL];
     private static int entTrailIdx = 0;
 
-    private static final int MAX_IMPULSE = 16;
+    private static final int MAX_IMPULSE = 12;
     private static final float[] IMP_X = new float[MAX_IMPULSE];
     private static final float[] IMP_Y = new float[MAX_IMPULSE];
     private static final float[] IMP_Z = new float[MAX_IMPULSE];
@@ -120,9 +128,9 @@ public class DenseGrassClient implements ClientModInitializer {
     private static float peakFallDist = 0.0f;
     private static float lastKickDist = 0.0f;
     private static boolean playerSneaking = false;
+    private static float livePlayerX, livePlayerY, livePlayerZ;
+    private static boolean hasLivePlayer = false;
 
-    private static float playerMinX, playerMaxX, playerMinY, playerMaxY, playerMinZ, playerMaxZ;
-    private static boolean hasPlayerBox = false;
     private static final BlockPos.Mutable MUT_POS = new BlockPos.Mutable();
     private static final BlockStateParticleEffect DIRT_DUST = new BlockStateParticleEffect(ParticleTypes.FALLING_DUST, Blocks.DIRT.getDefaultState());
     public static void markDirty() {
@@ -224,7 +232,7 @@ public class DenseGrassClient implements ClientModInitializer {
             bladeCount = 0;
             GRASS_BLOCKS_SET.clear();
             DIRTY_BLOCKS.clear();
-            hasPlayerBox = false;
+            hasLivePlayer = false;
             return;
         }
 
@@ -233,45 +241,21 @@ public class DenseGrassClient implements ClientModInitializer {
         }
 
         playerSneaking = client.player.isSneaking();
-        double padXZ = playerSneaking ? 0.35 : 0.14;
-        Box pBox = client.player.getBoundingBox().expand(padXZ, 0.05, padXZ);
-        playerMinX = (float) pBox.minX;
-        playerMaxX = (float) pBox.maxX;
-        playerMinY = (float) pBox.minY;
-        playerMaxY = (float) pBox.maxY;
-        playerMinZ = (float) pBox.minZ;
-        playerMaxZ = (float) pBox.maxZ;
-        hasPlayerBox = true;
+        livePlayerX = (float) client.player.getX();
+        livePlayerY = (float) client.player.getY();
+        livePlayerZ = (float) client.player.getZ();
+        hasLivePlayer = true;
 
         long now = client.world.getTime();
         if (!client.isPaused()) {
             updatePlayerImpulses(client, now);
-        }
-
-        entCount = 0;
-        if (cfg.carvedFootpath) {
-            if (!client.isPaused()) recordFootstep(client.world, client.player);
-            Box scan = client.player.getBoundingBox().expand(22.0, 5.0, 22.0);
-            for (Entity e : client.world.getOtherEntities(client.player, scan)) {
-                if (e instanceof LivingEntity le && le.isAlive()) {
-                    float rad = MathHelper.clamp(le.getWidth() * 0.72f + 0.22f, 0.45f, 1.25f);
-                    if (entCount < MAX_ENT) addCollider(le, rad);
-                    if (!client.isPaused() && (now % 3 == 0) && le.getVelocity().horizontalLengthSquared() > 0.0004) {
-                        recordEntityTrail(le.getX(), le.getY(), le.getZ(), rad, now);
-                    }
-                } else if (e instanceof ItemEntity ie) {
-                    float rad = 0.48f;
-                    if (entCount < MAX_ENT) addCollider(ie, rad);
-                    if (!client.isPaused() && (now % 2 == 0) && (ie.age <= 25 || ie.getVelocity().lengthSquared() > 0.0005)) {
-                        recordEntityTrail(ie.getX(), ie.getY(), ie.getZ(), rad, now);
-                    }
-                }
+            if (cfg.carvedFootpath) {
+                recordFootstep(client.world, client.player);
             }
-        }
-
-        if (!client.isPaused()) {
             updateAudioAndParticles(client, cfg);
         }
+
+        rebuildActivePushPool(client, now, cfg);
 
         int px = MathHelper.floor(client.player.getX());
         int py = MathHelper.floor(client.player.getY());
@@ -279,7 +263,7 @@ public class DenseGrassClient implements ClientModInitializer {
         long cfgHash = hashConfig(cfg);
 
         if (rebuildTimer > 0) rebuildTimer--;
-        boolean moved = Math.abs(px - lastCenterX) >= 5 || Math.abs(py - lastCenterY) >= 4 || Math.abs(pz - lastCenterZ) >= 5;
+        boolean moved = Math.abs(px - lastCenterX) >= 6 || Math.abs(py - lastCenterY) >= 4 || Math.abs(pz - lastCenterZ) >= 6;
 
         if (dirtyFlag || cfgHash != lastConfigHash || (rebuildTimer == 0 && moved)) {
             buildGrassField(client.world, px, py, pz, cfg);
@@ -288,15 +272,85 @@ public class DenseGrassClient implements ClientModInitializer {
             lastCenterZ = pz;
             lastConfigHash = cfgHash;
             dirtyFlag = false;
-            rebuildTimer = 14;
+            rebuildTimer = 15;
         }
+    }
+
+    private void rebuildActivePushPool(MinecraftClient client, long now, DenseGrassConfig cfg) {
+        activePushCount = 0;
+        if (!cfg.carvedFootpath) return;
+
+        // 1. Live entities & dropped items
+        Box scan = client.player.getBoundingBox().expand(18.0, 4.0, 18.0);
+        for (Entity e : client.world.getOtherEntities(client.player, scan)) {
+            if (e instanceof LivingEntity le && le.isAlive()) {
+                float rad = MathHelper.clamp(le.getWidth() * 0.78f + 0.25f, 0.50f, 1.30f);
+                pushActive(le.getX(), le.getY(), le.getZ(), 0f, 0f, rad, 1.25f, (byte) 0);
+                if (!client.isPaused() && (now % 3 == 0) && le.getVelocity().horizontalLengthSquared() > 0.0004) {
+                    recordEntityTrail(le.getX(), le.getY(), le.getZ(), rad, now);
+                }
+            } else if (e instanceof ItemEntity ie) {
+                float rad = 0.52f;
+                pushActive(ie.getX(), ie.getY(), ie.getZ(), 0f, 0f, rad, 1.15f, (byte) 0);
+                if (!client.isPaused() && (now % 2 == 0) && (ie.age <= 25 || ie.getVelocity().lengthSquared() > 0.0005)) {
+                    recordEntityTrail(ie.getX(), ie.getY(), ie.getZ(), rad, now);
+                }
+            }
+        }
+
+        // 2. Player impulses (kick, jump landing, sword slash)
+        for (int m = 0; m != MAX_IMPULSE && activePushCount < MAX_ACTIVE_PUSH; m++) {
+            long age = now - IMP_TICK[m];
+            float dur = IMP_DUR[m];
+            if (IMP_TICK[m] == 0 || 0 > age || age > dur) continue;
+            float life = 1.0f - (age / dur);
+            float curve = life * life * (3.0f - 2.0f * life);
+            byte type = (IMP_DX[m] != 0.0f || IMP_DZ[m] != 0.0f) ? (byte) 2 : (byte) 0;
+            pushActive(IMP_X[m], IMP_Y[m], IMP_Z[m], IMP_DX[m], IMP_DZ[m], IMP_RAD[m], curve * IMP_POW[m], type);
+        }
+
+        // 3. Player carved footpath (stays wide open for 70% of recovery time, then recovers smoothly)
+        float recTicks = Math.max(10.0f, cfg.pathRecoverySec * 20.0f);
+        float pathRad = MathHelper.clamp(cfg.pathWidth * 1.25f, 0.45f, 1.35f);
+        for (int step = 1; step <= MAX_TRAIL && activePushCount < MAX_ACTIVE_PUSH; step++) {
+            int t = (trailIdx - step + MAX_TRAIL) % MAX_TRAIL;
+            long age = now - TR_TICK[t];
+            if (TR_TICK[t] == 0 || 0 > age || age > recTicks) continue;
+            float ratio = age / recTicks;
+            float life = ratio < 0.70f ? 1.0f : (1.0f - (ratio - 0.70f) / 0.30f);
+            pushActive(TR_X[t], TR_Y[t], TR_Z[t], TR_DX[t], TR_DZ[t], pathRad, life * 1.25f, (byte) 1);
+        }
+
+        // 4. Mob & item trails (4 seconds = 80 ticks)
+        float entRecTicks = 80.0f;
+        for (int step = 1; step <= MAX_ENT_TRAIL && activePushCount < MAX_ACTIVE_PUSH; step++) {
+            int et = (entTrailIdx - step + MAX_ENT_TRAIL) % MAX_ENT_TRAIL;
+            long age = now - ETR_TICK[et];
+            if (ETR_TICK[et] == 0 || 0 > age || age > entRecTicks) continue;
+            float life = 1.0f - (age / entRecTicks);
+            float smoothLife = life * life * (3.0f - 2.0f * life);
+            pushActive(ETR_X[et], ETR_Y[et], ETR_Z[et], 0f, 0f, ETR_R[et], smoothLife * 1.15f, (byte) 0);
+        }
+    }
+
+    private void pushActive(double x, double y, double z, float dx, float dz, float rad, float str, byte type) {
+        if (activePushCount >= MAX_ACTIVE_PUSH) return;
+        int i = activePushCount++;
+        AP_X[i] = (float) x;
+        AP_Y[i] = (float) y;
+        AP_Z[i] = (float) z;
+        AP_DX[i] = dx;
+        AP_DZ[i] = dz;
+        AP_RAD[i] = rad;
+        AP_RAD_SQ[i] = rad * rad;
+        AP_STR[i] = str;
+        AP_TYPE[i] = type;
     }
 
     private void updatePlayerImpulses(MinecraftClient client, long now) {
         Vec3d vel = client.player.getVelocity();
         double horizSpeed = Math.sqrt(vel.x * vel.x + vel.z * vel.z);
 
-        // 1. Foot Kick Impulse when walking/sprinting through grass
         if (client.player.isOnGround() && horizSpeed > 0.04) {
             float distStep = client.player.distanceTraveled - lastKickDist;
             if (distStep >= 0.65f || distStep < 0.0f) {
@@ -309,7 +363,6 @@ public class DenseGrassClient implements ClientModInitializer {
             }
         }
 
-        // 2. Landing Shockwave
         if (!client.player.isOnGround()) {
             if (client.player.fallDistance > peakFallDist) {
                 peakFallDist = client.player.fallDistance;
@@ -325,7 +378,6 @@ public class DenseGrassClient implements ClientModInitializer {
         }
         wasOnGround = client.player.isOnGround();
 
-        // 3. Sword / Hand Slash Sweep
         if (client.player.handSwinging && client.player.handSwingTicks == 1) {
             Vec3d look = client.player.getRotationVec(1.0f);
             double lLen = Math.sqrt(look.x * look.x + look.z * look.z);
@@ -456,6 +508,8 @@ public class DenseGrassClient implements ClientModInitializer {
         B_R1[dst] = B_R1[src];
         B_G1[dst] = B_G1[src];
         B_B1[dst] = B_B1[src];
+        B_M1[dst] = B_M1[src];
+        B_M2[dst] = B_M2[src];
         B_MIN_X[dst] = B_MIN_X[src];
         B_MAX_X[dst] = B_MAX_X[src];
         B_MIN_Z[dst] = B_MIN_Z[src];
@@ -465,19 +519,11 @@ public class DenseGrassClient implements ClientModInitializer {
         B_BLOCK_KEY[dst] = B_BLOCK_KEY[src];
     }
 
-    private void addCollider(Entity e, float radius) {
-        ENT_X[entCount] = (float) e.getX();
-        ENT_Y[entCount] = (float) e.getY();
-        ENT_Z[entCount] = (float) e.getZ();
-        ENT_R[entCount] = radius;
-        entCount++;
-    }
-
     private void recordFootstep(World world, LivingEntity player) {
         double x = player.getX();
         double z = player.getZ();
         double dSq = (x - prevStepX) * (x - prevStepX) + (z - prevStepZ) * (z - prevStepZ);
-        if (0.04 > dSq) return;
+        if (0.0225 > dSq) return;
 
         double len = Math.sqrt(dSq);
         TR_X[trailIdx] = (float) x;
@@ -538,6 +584,12 @@ public class DenseGrassClient implements ClientModInitializer {
         boolean hasPetals = world.getBlockState(MUT_POS).isOf(Blocks.PINK_PETALS);
         int count = hasPetals ? Math.max(6, baseCount / 3) : baseCount;
         long blockHash = hashBlock(bx, by, bz);
+
+        float reach = MathHelper.clamp(cfg.tipColorReach, 0.0f, 0.70f);
+        float curvePow = MathHelper.clamp(cfg.gradientCurve, 0.30f, 3.00f);
+        float lockEnd = 1.0f - reach;
+        float preM1 = lockEnd >= 0.36f ? 0.0f : (float) Math.pow((0.36f - lockEnd) / Math.max(0.01f, reach), curvePow);
+        float preM2 = lockEnd >= 0.72f ? 0.0f : (float) Math.pow((0.72f - lockEnd) / Math.max(0.01f, reach), curvePow);
 
         int clumpCount = Math.max(6, Math.min(10, count / 4));
         for (int c = 0; c != clumpCount; c++) {
@@ -607,6 +659,8 @@ public class DenseGrassClient implements ClientModInitializer {
                 B_COS[idx] = MathHelper.cos(ang);
                 B_LEAN[idx] = lean;
                 B_PHASE[idx] = nextFloat(s, 10) * 6.283185f;
+                B_M1[idx] = preM1;
+                B_M2[idx] = preM2;
                 B_MIN_X[idx] = (blkW || blkNW || blkSW) ? realBx + pad : realBx - 2.0f;
                 B_MAX_X[idx] = (blkE || blkNE || blkSE) ? realBx + 1.0f - pad : realBx + 3.0f;
                 B_MIN_Z[idx] = (blkN || blkNW || blkNE) ? realBz + pad : realBz - 2.0f;
@@ -616,6 +670,7 @@ public class DenseGrassClient implements ClientModInitializer {
             }
         }
     }
+
     private static boolean isBlockedSide(World world, int x, int y, int z) {
         MUT_POS.set(x, y, z);
         BlockState st = world.getBlockState(MUT_POS);
@@ -696,14 +751,13 @@ public class DenseGrassClient implements ClientModInitializer {
         float strength = cfg.rippleStrength + (isRaining ? 0.14f : 0.0f);
         float flutter = cfg.tipFlutter * 0.14f;
         float sheenStr = cfg.windSheen + (isRaining ? 0.15f : 0.0f);
-        float recTicks = Math.max(10.0f, cfg.pathRecoverySec * 20.0f);
-        float entRecTicks = 80.0f;
-        float pathRad = MathHelper.clamp(cfg.pathWidth, 0.25f, 1.10f);
-        float pathRadSq = pathRad * pathRad;
         float stepPush = cfg.trampleForce;
-        float reach = MathHelper.clamp(cfg.tipColorReach, 0.0f, 0.70f);
-        float curvePow = MathHelper.clamp(cfg.gradientCurve, 0.30f, 3.00f);
         boolean isBand = cfg.grassStyle == GrassStyle.BANDED_RIBBON;
+        boolean doNight = cfg.enableNightLighting;
+        boolean doPush = cfg.carvedFootpath && (activePushCount > 0 || hasLivePlayer);
+        boolean doClip = cfg.antiClipping;
+        float pClearRad = playerSneaking ? 1.05f : 0.82f;
+        float pClearRadSq = pClearRad * pClearRad;
 
         MatrixStack matrices = context.matrixStack();
         matrices.push();
@@ -752,7 +806,7 @@ public class DenseGrassClient implements ClientModInitializer {
             float squash = Math.min(0.42f, totalWind * 0.32f + (isRaining ? 0.08f : 0.0f));
 
             float lightMulR = 1.0f, lightMulG = 1.0f, lightMulB = 1.0f;
-            if (cfg.enableNightLighting) {
+            if (doNight) {
                 float skyLvl = (B_SKY_L[i] / 15.0f) * skyDarkness;
                 float blkLvl = B_BLK_L[i] / 15.0f;
                 float combined = Math.max(0.14f, Math.max(skyLvl, blkLvl));
@@ -770,104 +824,57 @@ public class DenseGrassClient implements ClientModInitializer {
             float g1c = Math.min(1.0f, B_G1[i] * sheen) * lightMulG;
             float b1 = Math.min(1.0f, B_B1[i] * sheen) * lightMulB;
 
-            if (cfg.carvedFootpath && 625.0f > distSq) {
-                if (144.0f > distSq) {
-                    for (int m = 0; m != MAX_IMPULSE; m++) {
-                        long age = nowTick - IMP_TICK[m];
-                        float dur = IMP_DUR[m];
-                        if (IMP_TICK[m] == 0 || 0 > age || age > dur) continue;
-                        float ix = bx - IMP_X[m], iz = bz - IMP_Z[m];
-                        float iDistSq = ix * ix + iz * iz;
-                        float ir = IMP_RAD[m];
-                        if (ir * ir > iDistSq && 1.5f > Math.abs(by - IMP_Y[m])) {
-                            float dist = Math.max(0.04f, MathHelper.sqrt(iDistSq));
-                            float life = 1.0f - (age / dur);
-                            float curve = life * life * (3.0f - 2.0f * life);
-                            float push = (1.0f - dist / ir) * curve * IMP_POW[m] * stepPush;
-                            float dirX = (IMP_DX[m] != 0.0f || IMP_DZ[m] != 0.0f) ? IMP_DX[m] : (ix / dist);
-                            float dirZ = (IMP_DX[m] != 0.0f || IMP_DZ[m] != 0.0f) ? IMP_DZ[m] : (iz / dist);
-                            bendX += dirX * push * h * 1.15f;
-                            bendZ += dirZ * push * h * 1.15f;
-                            squash = Math.max(squash, Math.min(0.90f, push * 0.80f));
-                        }
+            if (doPush && 324.0f > distSq) {
+                // Live player parting: opens around player so grass never enters body
+                if (hasLivePlayer && 9.0f > distSq && 1.4f > Math.abs(by - livePlayerY)) {
+                    float px = bx - livePlayerX, pz = bz - livePlayerZ;
+                    float pDistSq = px * px + pz * pz;
+                    if (pClearRadSq > pDistSq) {
+                        float dist = Math.max(0.03f, MathHelper.sqrt(pDistSq));
+                        float pRatio = 1.0f - (dist / pClearRad);
+                        float pushOut = (pClearRad - dist) + pRatio * stepPush * 0.55f;
+                        bendX = (px / dist) * pushOut;
+                        bendZ = (pz / dist) * pushOut;
+                        flutX *= (1.0f - pRatio * 0.8f);
+                        flutZ *= (1.0f - pRatio * 0.8f);
+                        squash = Math.max(squash, Math.min(0.88f, 0.55f + pRatio * 0.35f));
                     }
                 }
 
-                for (int e = 0; e != entCount; e++) {
-                    float ex = bx - ENT_X[e], ez = bz - ENT_Z[e];
-                    float eDistSq = ex * ex + ez * ez;
-                    float er = ENT_R[e];
-                    if (er * er > eDistSq && 1.3f > Math.abs(by - ENT_Y[e])) {
-                        float dist = Math.max(0.04f, MathHelper.sqrt(eDistSq));
-                        float push = (1.0f - dist / er) * stepPush * 1.15f;
-                        bendX += (ex / dist) * push * h * 1.05f;
-                        bendZ += (ez / dist) * push * h * 1.05f;
-                        squash = Math.max(squash, Math.min(0.88f, push * 0.78f));
-                    }
-                }
-                for (int et = 0; et != MAX_ENT_TRAIL; et++) {
-                    long age = nowTick - ETR_TICK[et];
-                    if (ETR_TICK[et] == 0 || 0 > age || age > entRecTicks) continue;
-                    float tx = bx - ETR_X[et], tz = bz - ETR_Z[et];
-                    float tDistSq = tx * tx + tz * tz;
-                    float er = ETR_R[et];
-                    if (er * er > tDistSq && 1.3f > Math.abs(by - ETR_Y[et])) {
-                        float dist = Math.max(0.04f, MathHelper.sqrt(tDistSq));
-                        float life = 1.0f - (age / entRecTicks);
-                        float smoothLife = life * life * (3.0f - 2.0f * life);
-                        float push = (1.0f - dist / er) * smoothLife * stepPush * 1.15f;
-                        bendX += (tx / dist) * push * h * 1.05f;
-                        bendZ += (tz / dist) * push * h * 1.05f;
-                        squash = Math.max(squash, Math.min(0.88f, push * 0.78f));
-                    }
-                }
-                for (int t = 0; t != MAX_TRAIL; t++) {
-                    long age = nowTick - TR_TICK[t];
-                    if (TR_TICK[t] == 0 || 0 > age || age > recTicks) continue;
-                    float tx = bx - TR_X[t], tz = bz - TR_Z[t];
-                    float tDistSq = tx * tx + tz * tz;
-                    if (pathRadSq > tDistSq && 1.2f > Math.abs(by - TR_Y[t])) {
-                        float f = (1.0f - MathHelper.sqrt(tDistSq) / pathRad) * (1.0f - age / recTicks) * stepPush;
-                        float side = (tx * TR_DZ[t] - tz * TR_DX[t]) >= 0.0f ? 1.0f : -1.0f;
-                        bendX += (-TR_DZ[t] * side + tx * 0.3f) * f * h * 0.95f;
-                        bendZ += (TR_DX[t] * side + tz * 0.3f) * f * h * 0.95f;
-                        squash = Math.max(squash, Math.min(0.88f, f * 0.78f));
+                // Single unified loop for all footsteps, mobs, items & kicks
+                for (int p = 0; p != activePushCount; p++) {
+                    float px = bx - AP_X[p], pz = bz - AP_Z[p];
+                    float pDistSq = px * px + pz * pz;
+                    if (AP_RAD_SQ[p] > pDistSq && 1.3f > Math.abs(by - AP_Y[p])) {
+                        float dist = Math.max(0.04f, MathHelper.sqrt(pDistSq));
+                        float f = (1.0f - dist / AP_RAD[p]) * AP_STR[p] * stepPush;
+                        byte type = AP_TYPE[p];
+                        if (type == 0) {
+                            bendX += (px / dist) * f * h * 1.15f;
+                            bendZ += (pz / dist) * f * h * 1.15f;
+                        } else if (type == 1) {
+                            float side = (px * AP_DZ[p] - pz * AP_DX[p]) >= 0.0f ? 1.0f : -1.0f;
+                            bendX += (-AP_DZ[p] * side + (px / dist) * 0.45f) * f * h * 1.15f;
+                            bendZ += (AP_DX[p] * side + (pz / dist) * 0.45f) * f * h * 1.15f;
+                        } else {
+                            bendX += AP_DX[p] * f * h * 1.25f;
+                            bendZ += AP_DZ[p] * f * h * 1.25f;
+                        }
+                        squash = Math.max(squash, Math.min(0.90f, f * 0.82f));
                     }
                 }
             }
 
-            if (cfg.antiClipping) {
+            if (doClip) {
                 float tipX = MathHelper.clamp(bx + bendX + flutX, B_MIN_X[i], B_MAX_X[i]);
                 float tipZ = MathHelper.clamp(bz + bendZ + flutZ, B_MIN_Z[i], B_MAX_Z[i]);
-
-                if (hasPlayerBox && 12.0f > distSq && by + h > playerMinY && playerMaxY > by) {
-                    float midX = (bx + tipX) * 0.5f;
-                    float midZ = (bz + tipZ) * 0.5f;
-                    boolean hitTip = (tipX > playerMinX && playerMaxX > tipX && tipZ > playerMinZ && playerMaxZ > tipZ);
-                    boolean hitMid = (midX > playerMinX && playerMaxX > midX && midZ > playerMinZ && playerMaxZ > midZ);
-
-                    if (hitTip || hitMid) {
-                        float checkX = hitTip ? tipX : midX;
-                        float checkZ = hitTip ? tipZ : midZ;
-                        float dL = checkX - playerMinX, dR = playerMaxX - checkX;
-                        float dF = checkZ - playerMinZ, dB = playerMaxZ - checkZ;
-                        float m = Math.min(Math.min(dL, dR), Math.min(dF, dB));
-                        if (m == dL) tipX = playerMinX - 0.02f;
-                        else if (m == dR) tipX = playerMaxX + 0.02f;
-                        else if (m == dF) tipZ = playerMinZ - 0.02f;
-                        else tipZ = playerMaxZ + 0.02f;
-                        tipX = MathHelper.clamp(tipX, B_MIN_X[i], B_MAX_X[i]);
-                        tipZ = MathHelper.clamp(tipZ, B_MIN_Z[i], B_MAX_Z[i]);
-                        squash = Math.max(squash, playerSneaking ? 0.62f : 0.42f);
-                    }
-                }
                 bendX = tipX - bx - flutX;
                 bendZ = tipZ - bz - flutZ;
             }
 
-            int lod = distSq > 484.0f ? 2 : (distSq > 64.0f ? 1 : 0);
+            int lod = distSq > 400.0f ? 2 : (distSq > 49.0f ? 1 : 0);
             drawTexturedArcBlade(buf, mat, bx, by, bz, h * (1.0f - squash), w, sinA, cosA, bendX, bendZ,
-                    flutX, flutZ, r0, g0, b0, r1, g1c, b1, reach, curvePow, lod);
+                    flutX, flutZ, r0, g0, b0, r1, g1c, b1, B_M1[i], B_M2[i], lod);
             drawn++;
         }
 
@@ -878,7 +885,7 @@ public class DenseGrassClient implements ClientModInitializer {
     private static void drawTexturedArcBlade(BufferBuilder buf, Matrix4f mat, float bx, float by, float bz,
                                              float h, float w, float sinA, float cosA, float bendX, float bendZ,
                                              float flutX, float flutZ, float r0, float g0, float b0,
-                                             float r1, float g1, float b1, float reach, float curvePow, int lod) {
+                                             float r1, float g1, float b1, float m1, float m2, int lod) {
         float px = -sinA * w, pz = cosA * w;
         if (lod == 2) {
             buf.vertex(mat, bx - px, by, bz - pz).texture(0.05f, 0.98f).color(r0, g0, b0, 1.0f);
@@ -888,9 +895,6 @@ public class DenseGrassClient implements ClientModInitializer {
             return;
         }
 
-        float lockEnd = 1.0f - reach;
-        float f2 = 0.72f;
-        float m2 = lockEnd >= f2 ? 0.0f : (float) Math.pow((f2 - lockEnd) / Math.max(0.01f, reach), curvePow);
         float rB = r0 + (r1 - r0) * m2, gB = g0 + (g1 - g0) * m2, bB = b0 + (b1 - b0) * m2;
 
         if (lod == 1) {
@@ -909,13 +913,11 @@ public class DenseGrassClient implements ClientModInitializer {
             return;
         }
 
-        float f1 = 0.36f;
-        float m1 = lockEnd >= f1 ? 0.0f : (float) Math.pow((f1 - lockEnd) / Math.max(0.01f, reach), curvePow);
         float rA = r0 + (r1 - r0) * m1, gA = g0 + (g1 - g0) * m1, bA = b0 + (b1 - b0) * m1;
 
-        float x1 = bx + bendX * 0.14f, y1 = by + h * f1, z1 = bz + bendZ * 0.14f;
-        float x2 = bx + bendX * 0.50f, y2 = by + h * f2, z2 = bz + bendZ * 0.50f;
-        float x3 = bx + bendX + flutX, y3 = by + h,      z3 = bz + bendZ + flutZ;
+        float x1 = bx + bendX * 0.14f, y1 = by + h * 0.36f, z1 = bz + bendZ * 0.14f;
+        float x2 = bx + bendX * 0.50f, y2 = by + h * 0.72f, z2 = bz + bendZ * 0.50f;
+        float x3 = bx + bendX + flutX, y3 = by + h,         z3 = bz + bendZ + flutZ;
 
         buf.vertex(mat, bx - px, by, bz - pz).texture(0.05f, 0.98f).color(r0, g0, b0, 1.0f);
         buf.vertex(mat, bx + px, by, bz + pz).texture(0.95f, 0.98f).color(r0, g0, b0, 1.0f);
