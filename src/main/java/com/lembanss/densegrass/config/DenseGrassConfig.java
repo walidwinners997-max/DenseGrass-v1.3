@@ -30,6 +30,7 @@ public class DenseGrassConfig {
     public float gradientCurve = 1.20f;
     public boolean biomeColorSync = true;
     public boolean shaderShadowSync = true;
+    public boolean enableNightLighting = true;
 
     // 3. Physical Grass
     public boolean carvedFootpath = true;
@@ -38,12 +39,14 @@ public class DenseGrassConfig {
     public float pathRecoverySec = 5.0f;
     public boolean antiClipping = true;
 
-    // 4. Grass Movements
+    // 4. Grass Movements & Immersion
     public float rippleSpeed = 1.05f;
     public float rippleStrength = 0.65f;
     public float tipFlutter = 0.30f;
     public float windSheen = 0.35f;
-    public boolean windParticles = true;
+    public boolean enableWindGusts = true;
+    public float grassRustleVolume = 0.18f;
+    public boolean enableDirtDust = true;
 
     // 5. Grass Customization
     public int strandsPerBlock = 72;
@@ -52,6 +55,7 @@ public class DenseGrassConfig {
     public float strandWidth = 1.05f;
     public float meadowSparsity = 0.00f;
     public int viewRadiusBlocks = 40;
+
     public static DenseGrassConfig get() {
         if (INSTANCE == null) INSTANCE = load();
         return INSTANCE;
@@ -72,6 +76,7 @@ public class DenseGrassConfig {
         this.gradientCurve = o.gradientCurve;
         this.biomeColorSync = o.biomeColorSync;
         this.shaderShadowSync = o.shaderShadowSync;
+        this.enableNightLighting = o.enableNightLighting;
         this.carvedFootpath = o.carvedFootpath;
         this.trampleForce = o.trampleForce;
         this.pathWidth = o.pathWidth;
@@ -81,7 +86,9 @@ public class DenseGrassConfig {
         this.rippleStrength = o.rippleStrength;
         this.tipFlutter = o.tipFlutter;
         this.windSheen = o.windSheen;
-        this.windParticles = o.windParticles;
+        this.enableWindGusts = o.enableWindGusts;
+        this.grassRustleVolume = o.grassRustleVolume;
+        this.enableDirtDust = o.enableDirtDust;
         this.strandsPerBlock = o.strandsPerBlock;
         this.strandHeight = o.strandHeight;
         this.heightVariance = o.heightVariance;
