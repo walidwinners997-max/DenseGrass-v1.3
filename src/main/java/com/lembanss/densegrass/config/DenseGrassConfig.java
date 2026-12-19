@@ -24,8 +24,9 @@ public class DenseGrassConfig {
 
     // 2. Color Grass (Bottom 30% locked to biome ground, top reaches up to 70% max)
     public float tipColorReach = 0.65f;
-    public float fieldBrightness = 1.00f;
-    public float tipBrightness = 1.22f;
+    public float colorTint = 0.00f; // -1.0 (Black) -> 0.0 (Lush Green) -> +1.0 (White)
+    public float fieldBrightness = 1.05f;
+    public float tipBrightness = 1.25f;
     public int hueShiftDeg = 10;
     public float gradientCurve = 1.20f;
     public boolean biomeColorSync = true;
@@ -44,7 +45,6 @@ public class DenseGrassConfig {
     public float rippleStrength = 0.65f;
     public float tipFlutter = 0.30f;
     public float windSheen = 0.35f;
-    public boolean enableWindGusts = true;
     public float grassRustleVolume = 0.18f;
     public boolean enableDirtDust = true;
 
@@ -70,6 +70,7 @@ public class DenseGrassConfig {
         this.grassStyle = o.grassStyle;
         this.replaceVanillaGrass = o.replaceVanillaGrass;
         this.tipColorReach = o.tipColorReach;
+        this.colorTint = o.colorTint;
         this.fieldBrightness = o.fieldBrightness;
         this.tipBrightness = o.tipBrightness;
         this.hueShiftDeg = o.hueShiftDeg;
@@ -86,7 +87,6 @@ public class DenseGrassConfig {
         this.rippleStrength = o.rippleStrength;
         this.tipFlutter = o.tipFlutter;
         this.windSheen = o.windSheen;
-        this.enableWindGusts = o.enableWindGusts;
         this.grassRustleVolume = o.grassRustleVolume;
         this.enableDirtDust = o.enableDirtDust;
         this.strandsPerBlock = o.strandsPerBlock;
