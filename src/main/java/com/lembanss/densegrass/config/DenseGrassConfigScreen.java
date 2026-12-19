@@ -65,6 +65,7 @@ public class DenseGrassConfigScreen extends Screen {
         addBool(0, "Hide Vanilla Grass", () -> liveCfg.replaceVanillaGrass, v -> liveCfg.replaceVanillaGrass = v, () -> liveCfg.replaceVanillaGrass = defCfg.replaceVanillaGrass);
 
         // 2. Color Grass
+        addFloat(1, "Color Shade (Blk-Wht)", -1.00f, 1.00f, "", () -> liveCfg.colorTint, v -> liveCfg.colorTint = v, () -> liveCfg.colorTint = defCfg.colorTint);
         addFloat(1, "Tip Color Reach %", 0.00f, 0.70f, "%", () -> liveCfg.tipColorReach, v -> liveCfg.tipColorReach = v, () -> liveCfg.tipColorReach = defCfg.tipColorReach);
         addFloat(1, "Field Brightness", 0.50f, 1.80f, "x", () -> liveCfg.fieldBrightness, v -> liveCfg.fieldBrightness = v, () -> liveCfg.fieldBrightness = defCfg.fieldBrightness);
         addFloat(1, "Tip Light Boost", 0.70f, 2.00f, "x", () -> liveCfg.tipBrightness, v -> liveCfg.tipBrightness = v, () -> liveCfg.tipBrightness = defCfg.tipBrightness);
@@ -86,7 +87,6 @@ public class DenseGrassConfigScreen extends Screen {
         addFloat(3, "Wind Strength", 0.00f, 1.80f, "", () -> liveCfg.rippleStrength, v -> liveCfg.rippleStrength = v, () -> liveCfg.rippleStrength = defCfg.rippleStrength);
         addFloat(3, "Tip Micro-Flutter", 0.00f, 1.20f, "", () -> liveCfg.tipFlutter, v -> liveCfg.tipFlutter = v, () -> liveCfg.tipFlutter = defCfg.tipFlutter);
         addFloat(3, "Wind Light Sheen", 0.00f, 1.00f, "", () -> liveCfg.windSheen, v -> liveCfg.windSheen = v, () -> liveCfg.windSheen = defCfg.windSheen);
-        addBool(3, "Sudden Wind Gusts", () -> liveCfg.enableWindGusts, v -> liveCfg.enableWindGusts = v, () -> liveCfg.enableWindGusts = defCfg.enableWindGusts);
         addFloat(3, "Grass Rustle Volume", 0.00f, 1.00f, "%", () -> liveCfg.grassRustleVolume, v -> liveCfg.grassRustleVolume = v, () -> liveCfg.grassRustleVolume = defCfg.grassRustleVolume);
         addBool(3, "Wind & Sprint Dust", () -> liveCfg.enableDirtDust, v -> liveCfg.enableDirtDust = v, () -> liveCfg.enableDirtDust = defCfg.enableDirtDust);
 
