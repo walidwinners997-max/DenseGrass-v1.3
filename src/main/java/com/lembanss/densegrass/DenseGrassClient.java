@@ -588,7 +588,8 @@ public class DenseGrassClient implements ClientModInitializer {
         RenderSystem.setShaderTexture(0, isBand ? TEX_RIBBON : TEX_SILK);
         GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
         GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
-        RenderSystem.setShader(GameRenderer::getPositionTexColorLightmapProgram);
+        MinecraftClient.getInstance().gameRenderer.getLightmapTextureManager().enable();
+RenderSystem.setShader(GameRenderer::getPositionTexLightmapColorProgram);
 
         BufferBuilder buf = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR_LIGHT);
         int drawn = 0;
@@ -683,6 +684,7 @@ public class DenseGrassClient implements ClientModInitializer {
 
         if (drawn > 0) BufferRenderer.drawWithGlobalProgram(buf.end());
         RenderSystem.enableCull();
+        MinecraftClient.getInstance().gameRenderer.getLightmapTextureManager().disable();
         matrices.pop();
     }
     private static void drawTexturedArcBlade(BufferBuilder buf, Matrix4f mat, float bx, float by, float bz,
