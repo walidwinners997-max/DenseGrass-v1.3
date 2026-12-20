@@ -17,44 +17,43 @@ public class DenseGrassConfig {
         WILD_MEADOW
     }
 
-    // 1. Style Grass
+    // 1. Visual Shape
     public boolean enabled = true;
-    public GrassStyle grassStyle = GrassStyle.BANDED_RIBBON;
+    public GrassStyle grassStyle = GrassStyle.SILK_TAPERED;
+    public int strandsPerBlock = 100;
+    public float strandHeight = 1.00f;
+    public float strandWidth = 1.05f;
+    public float heightVariance = 40.0f;
+    public float meadowSparsity = 0.00f;
+    public int viewRadiusBlocks = 36;
     public boolean replaceVanillaGrass = true;
 
-    // 2. Color Grass (Bottom 30% locked to biome ground, top reaches up to 70% max)
-    public float tipColorReach = 0.65f;
-    public float colorTint = 0.00f; // -1.0 (Black) -> 0.0 (Lush Green) -> +1.0 (White)
-    public float fieldBrightness = 1.05f;
-    public float tipBrightness = 1.25f;
+    // 2. Color & Lighting
+    public float rootShadow = 0.35f;
+    public float tipColorReach = 0.25f;
+    public float colorTint = 0.00f;
+    public float fieldBrightness = 1.00f;
+    public float tipBrightness = 1.12f;
     public int hueShiftDeg = 10;
-    public float gradientCurve = 1.20f;
+    public float gradientCurve = 1.10f;
     public boolean biomeColorSync = true;
     public boolean shaderShadowSync = true;
     public boolean enableNightLighting = true;
 
-    // 3. Physical Grass
-    public boolean carvedFootpath = true;
-    public float trampleForce = 1.15f;
-    public float pathWidth = 0.52f;
-    public float pathRecoverySec = 5.0f;
-    public boolean antiClipping = true;
-
-    // 4. Grass Movements & Immersion
-    public float rippleSpeed = 1.05f;
-    public float rippleStrength = 0.65f;
+    // 3. Wind Motion
+    public float rippleStrength = 0.35f;
+    public float rippleSpeed = 0.45f;
     public float tipFlutter = 0.30f;
-    public float windSheen = 0.35f;
-    public float grassRustleVolume = 0.18f;
-    public boolean enableDirtDust = true;
+    public float windSheen = 0.25f;
 
-    // 5. Grass Customization
-    public int strandsPerBlock = 72;
-    public float strandHeight = 0.90f;
-    public float heightVariance = 4.00f;
-    public float strandWidth = 1.05f;
-    public float meadowSparsity = 0.00f;
-    public int viewRadiusBlocks = 40;
+    // 4. Physics & Immersion
+    public boolean carvedFootpath = true;
+    public float trampleForce = 0.85f;
+    public float pathRecoverySec = 6.0f;
+    public float pathWidth = 0.45f;
+    public boolean antiClipping = true;
+    public boolean enableDirtDust = true;
+    public float grassRustleVolume = 0.25f;
 
     public static DenseGrassConfig get() {
         if (INSTANCE == null) INSTANCE = load();
@@ -68,7 +67,14 @@ public class DenseGrassConfig {
     public void copyFrom(DenseGrassConfig o) {
         this.enabled = o.enabled;
         this.grassStyle = o.grassStyle;
+        this.strandsPerBlock = o.strandsPerBlock;
+        this.strandHeight = o.strandHeight;
+        this.strandWidth = o.strandWidth;
+        this.heightVariance = o.heightVariance;
+        this.meadowSparsity = o.meadowSparsity;
+        this.viewRadiusBlocks = o.viewRadiusBlocks;
         this.replaceVanillaGrass = o.replaceVanillaGrass;
+        this.rootShadow = o.rootShadow;
         this.tipColorReach = o.tipColorReach;
         this.colorTint = o.colorTint;
         this.fieldBrightness = o.fieldBrightness;
@@ -78,23 +84,17 @@ public class DenseGrassConfig {
         this.biomeColorSync = o.biomeColorSync;
         this.shaderShadowSync = o.shaderShadowSync;
         this.enableNightLighting = o.enableNightLighting;
-        this.carvedFootpath = o.carvedFootpath;
-        this.trampleForce = o.trampleForce;
-        this.pathWidth = o.pathWidth;
-        this.pathRecoverySec = o.pathRecoverySec;
-        this.antiClipping = o.antiClipping;
-        this.rippleSpeed = o.rippleSpeed;
         this.rippleStrength = o.rippleStrength;
+        this.rippleSpeed = o.rippleSpeed;
         this.tipFlutter = o.tipFlutter;
         this.windSheen = o.windSheen;
-        this.grassRustleVolume = o.grassRustleVolume;
+        this.carvedFootpath = o.carvedFootpath;
+        this.trampleForce = o.trampleForce;
+        this.pathRecoverySec = o.pathRecoverySec;
+        this.pathWidth = o.pathWidth;
+        this.antiClipping = o.antiClipping;
         this.enableDirtDust = o.enableDirtDust;
-        this.strandsPerBlock = o.strandsPerBlock;
-        this.strandHeight = o.strandHeight;
-        this.heightVariance = o.heightVariance;
-        this.strandWidth = o.strandWidth;
-        this.meadowSparsity = o.meadowSparsity;
-        this.viewRadiusBlocks = o.viewRadiusBlocks;
+        this.grassRustleVolume = o.grassRustleVolume;
     }
 
     public static DenseGrassConfig load() {
@@ -104,8 +104,7 @@ public class DenseGrassConfig {
                 String json = Files.readString(file.toPath(), StandardCharsets.UTF_8);
                 DenseGrassConfig cfg = GSON.fromJson(json, DenseGrassConfig.class);
                 if (cfg != null) {
-                    if (cfg.grassStyle == null) cfg.grassStyle = GrassStyle.BANDED_RIBBON;
-                    if (cfg.tipColorReach > 0.70f) cfg.tipColorReach = 0.70f;
+                    if (cfg.grassStyle == null) cfg.grassStyle = GrassStyle.SILK_TAPERED;
                     return cfg;
                 }
             }
@@ -115,7 +114,6 @@ public class DenseGrassConfig {
 
     public void save() {
         try {
-            if (this.tipColorReach > 0.70f) this.tipColorReach = 0.70f;
             File file = FabricLoader.getInstance().getConfigDir().resolve("densegrass.json").toFile();
             if (file.getParentFile() != null) file.getParentFile().mkdirs();
             Files.writeString(file.toPath(), GSON.toJson(this), StandardCharsets.UTF_8);
