@@ -38,7 +38,7 @@ public class DenseGrassConfigScreen extends Screen {
     private final List<OptionRow> allRows = new ArrayList<>();
 
     public DenseGrassConfigScreen(Screen parent) {
-        super(Text.literal("Dense Grass v1.3 Pro"));
+        super(Text.literal("Dense Grass v1.4 Pro"));
         this.parent = parent;
         this.liveCfg = DenseGrassConfig.get();
         this.backupCfg = liveCfg.copy();
@@ -46,58 +46,59 @@ public class DenseGrassConfigScreen extends Screen {
     }
 
     private void triggerInstantReload() {
-        DenseGrassClient.markDirty();
-        if (this.client != null) {
+        if (this.client != null && this.client.world != null && this.client.player != null) {
             DenseGrassClient.reloadAroundPlayer(this.client);
+        } else {
+            DenseGrassClient.markDirty();
         }
     }
 
     private void registerOptions() {
         allRows.clear();
 
-        // 1. Style Grass
-        addBool(0, "Enable Mod", () -> liveCfg.enabled, v -> liveCfg.enabled = v, () -> liveCfg.enabled = defCfg.enabled);
-        allRows.add(new OptionRow(0, "Grass Shape Style", () -> ButtonWidget.builder(Text.literal(getStyleLabel()), b -> {
+        // Tab 0: Shape & Density
+        addBool(0, "Enable Dense Grass", () -> liveCfg.enabled, v -> liveCfg.enabled = v, () -> liveCfg.enabled = defCfg.enabled);
+        allRows.add(new OptionRow(0, "Grass Blade Style", () -> ButtonWidget.builder(Text.literal(liveCfg.grassStyle.name()), b -> {
             DenseGrassConfig.GrassStyle[] vals = DenseGrassConfig.GrassStyle.values();
             liveCfg.grassStyle = vals[(liveCfg.grassStyle.ordinal() + 1) % vals.length];
             triggerInstantReload(); rebuildUI();
         }).build(), () -> liveCfg.grassStyle = defCfg.grassStyle));
+        addInt(0, "Grass Density", 8, 220, "x", () -> liveCfg.strandsPerBlock, v -> liveCfg.strandsPerBlock = v, () -> liveCfg.strandsPerBlock = defCfg.strandsPerBlock);
+        addFloat(0, "Grass Height", 0.30f, 3.00f, "x", () -> liveCfg.strandHeight, v -> liveCfg.strandHeight = v, () -> liveCfg.strandHeight = defCfg.strandHeight);
+        addFloat(0, "Grass Width", 0.40f, 2.50f, "x", () -> liveCfg.strandWidth, v -> liveCfg.strandWidth = v, () -> liveCfg.strandWidth = defCfg.strandWidth);
+        addFloat(0, "Height Variance", 1.0f, 100.0f, "%", () -> liveCfg.heightVariance, v -> liveCfg.heightVariance = v, () -> liveCfg.heightVariance = defCfg.heightVariance);
+        addFloat(0, "Meadow Sparsity", 0.00f, 0.85f, "%", () -> liveCfg.meadowSparsity, v -> liveCfg.meadowSparsity = v, () -> liveCfg.meadowSparsity = defCfg.meadowSparsity);
+        addInt(0, "Render Distance", 16, 80, "m", () -> liveCfg.viewRadiusBlocks, v -> liveCfg.viewRadiusBlocks = v, () -> liveCfg.viewRadiusBlocks = defCfg.viewRadiusBlocks);
         addBool(0, "Hide Vanilla Grass", () -> liveCfg.replaceVanillaGrass, v -> liveCfg.replaceVanillaGrass = v, () -> liveCfg.replaceVanillaGrass = defCfg.replaceVanillaGrass);
 
-        // 2. Color Grass
-        addFloat(1, "Color Shade (Blk-Wht)", -1.00f, 1.00f, "", () -> liveCfg.colorTint, v -> liveCfg.colorTint = v, () -> liveCfg.colorTint = defCfg.colorTint);
-        addFloat(1, "Tip Color Reach %", 0.00f, 0.70f, "%", () -> liveCfg.tipColorReach, v -> liveCfg.tipColorReach = v, () -> liveCfg.tipColorReach = defCfg.tipColorReach);
-        addFloat(1, "Field Brightness", 0.50f, 1.80f, "x", () -> liveCfg.fieldBrightness, v -> liveCfg.fieldBrightness = v, () -> liveCfg.fieldBrightness = defCfg.fieldBrightness);
-        addFloat(1, "Tip Light Boost", 0.70f, 2.00f, "x", () -> liveCfg.tipBrightness, v -> liveCfg.tipBrightness = v, () -> liveCfg.tipBrightness = defCfg.tipBrightness);
-        addInt(1, "Hue Shift Angle", 0, 35, " deg", () -> liveCfg.hueShiftDeg, v -> liveCfg.hueShiftDeg = v, () -> liveCfg.hueShiftDeg = defCfg.hueShiftDeg);
+        // Tab 1: Color & Lighting
+        addFloat(1, "Root Shadow", 0.00f, 0.90f, "%", () -> liveCfg.rootShadow, v -> liveCfg.rootShadow = v, () -> liveCfg.rootShadow = defCfg.rootShadow);
+        addFloat(1, "Tip Color Reach", 0.00f, 0.70f, "%", () -> liveCfg.tipColorReach, v -> liveCfg.tipColorReach = v, () -> liveCfg.tipColorReach = defCfg.tipColorReach);
+        addFloat(1, "Color Tint", -1.00f, 1.00f, "", () -> liveCfg.colorTint, v -> liveCfg.colorTint = v, () -> liveCfg.colorTint = defCfg.colorTint);
+        addFloat(1, "Base Brightness", 0.40f, 1.40f, "%", () -> liveCfg.fieldBrightness, v -> liveCfg.fieldBrightness = v, () -> liveCfg.fieldBrightness = defCfg.fieldBrightness);
+        addFloat(1, "Tip Brightness", 0.50f, 1.60f, "%", () -> liveCfg.tipBrightness, v -> liveCfg.tipBrightness = v, () -> liveCfg.tipBrightness = defCfg.tipBrightness);
+        addInt(1, "Warm Color Shift", 0, 45, "deg", () -> liveCfg.hueShiftDeg, v -> liveCfg.hueShiftDeg = v, () -> liveCfg.hueShiftDeg = defCfg.hueShiftDeg);
         addFloat(1, "Gradient Curve", 0.30f, 3.00f, "", () -> liveCfg.gradientCurve, v -> liveCfg.gradientCurve = v, () -> liveCfg.gradientCurve = defCfg.gradientCurve);
         addBool(1, "Biome Color Sync", () -> liveCfg.biomeColorSync, v -> liveCfg.biomeColorSync = v, () -> liveCfg.biomeColorSync = defCfg.biomeColorSync);
         addBool(1, "Shader Shadow Sync", () -> liveCfg.shaderShadowSync, v -> liveCfg.shaderShadowSync = v, () -> liveCfg.shaderShadowSync = defCfg.shaderShadowSync);
-        addBool(1, "Night & Torch Light", () -> liveCfg.enableNightLighting, v -> liveCfg.enableNightLighting = v, () -> liveCfg.enableNightLighting = defCfg.enableNightLighting);
+        addBool(1, "Night & Torch Sync", () -> liveCfg.enableNightLighting, v -> liveCfg.enableNightLighting = v, () -> liveCfg.enableNightLighting = defCfg.enableNightLighting);
 
-        // 3. Physical Grass
-        addBool(2, "Carved Footpath", () -> liveCfg.carvedFootpath, v -> liveCfg.carvedFootpath = v, () -> liveCfg.carvedFootpath = defCfg.carvedFootpath);
-        addFloat(2, "Footstep Force", 0.00f, 2.50f, "", () -> liveCfg.trampleForce, v -> liveCfg.trampleForce = v, () -> liveCfg.trampleForce = defCfg.trampleForce);
-        addFloat(2, "Footpath Width", 0.25f, 1.10f, "m", () -> liveCfg.pathWidth, v -> liveCfg.pathWidth = v, () -> liveCfg.pathWidth = defCfg.pathWidth);
-        addFloat(2, "Recovery Time", 0.50f, 12.0f, "s", () -> liveCfg.pathRecoverySec, v -> liveCfg.pathRecoverySec = v, () -> liveCfg.pathRecoverySec = defCfg.pathRecoverySec);
-        addBool(2, "Anti-Clipping", () -> liveCfg.antiClipping, v -> liveCfg.antiClipping = v, () -> liveCfg.antiClipping = defCfg.antiClipping);
+        // Tab 2: Wind Motion
+        addFloat(2, "Wind Strength", 0.00f, 1.50f, "", () -> liveCfg.rippleStrength, v -> liveCfg.rippleStrength = v, () -> liveCfg.rippleStrength = defCfg.rippleStrength);
+        addFloat(2, "Wind Speed", 0.05f, 1.50f, "x", () -> liveCfg.rippleSpeed, v -> liveCfg.rippleSpeed = v, () -> liveCfg.rippleSpeed = defCfg.rippleSpeed);
+        addFloat(2, "Tip Flutter", 0.00f, 1.50f, "", () -> liveCfg.tipFlutter, v -> liveCfg.tipFlutter = v, () -> liveCfg.tipFlutter = defCfg.tipFlutter);
+        addFloat(2, "Wind Sunlight Sheen", 0.00f, 1.50f, "", () -> liveCfg.windSheen, v -> liveCfg.windSheen = v, () -> liveCfg.windSheen = defCfg.windSheen);
 
-        // 4. Grass Movements
-        addFloat(3, "Wind Speed", 0.10f, 3.00f, "x", () -> liveCfg.rippleSpeed, v -> liveCfg.rippleSpeed = v, () -> liveCfg.rippleSpeed = defCfg.rippleSpeed);
-        addFloat(3, "Wind Strength", 0.00f, 1.80f, "", () -> liveCfg.rippleStrength, v -> liveCfg.rippleStrength = v, () -> liveCfg.rippleStrength = defCfg.rippleStrength);
-        addFloat(3, "Tip Micro-Flutter", 0.00f, 1.20f, "", () -> liveCfg.tipFlutter, v -> liveCfg.tipFlutter = v, () -> liveCfg.tipFlutter = defCfg.tipFlutter);
-        addFloat(3, "Wind Light Sheen", 0.00f, 1.00f, "", () -> liveCfg.windSheen, v -> liveCfg.windSheen = v, () -> liveCfg.windSheen = defCfg.windSheen);
-        addFloat(3, "Grass Rustle Volume", 0.00f, 1.00f, "%", () -> liveCfg.grassRustleVolume, v -> liveCfg.grassRustleVolume = v, () -> liveCfg.grassRustleVolume = defCfg.grassRustleVolume);
-        addBool(3, "Wind & Sprint Dust", () -> liveCfg.enableDirtDust, v -> liveCfg.enableDirtDust = v, () -> liveCfg.enableDirtDust = defCfg.enableDirtDust);
-
-        // 5. Grass Customization
-        addInt(4, "Grass Density", 8, 220, "", () -> liveCfg.strandsPerBlock, v -> { liveCfg.strandsPerBlock = v; triggerInstantReload(); }, () -> { liveCfg.strandsPerBlock = defCfg.strandsPerBlock; triggerInstantReload(); });
-        addFloat(4, "Grass Height", 0.25f, 3.00f, "x", () -> liveCfg.strandHeight, v -> liveCfg.strandHeight = v, () -> liveCfg.strandHeight = defCfg.strandHeight);
-        addFloat(4, "Height Variation", 1.00f, 100.0f, "x", () -> liveCfg.heightVariance, v -> liveCfg.heightVariance = v, () -> liveCfg.heightVariance = defCfg.heightVariance);
-        addFloat(4, "Grass Thickness", 0.35f, 3.00f, "x", () -> liveCfg.strandWidth, v -> liveCfg.strandWidth = v, () -> liveCfg.strandWidth = defCfg.strandWidth);
-        addFloat(4, "Meadow Sparsity", 0.00f, 0.70f, "", () -> liveCfg.meadowSparsity, v -> liveCfg.meadowSparsity = v, () -> liveCfg.meadowSparsity = defCfg.meadowSparsity);
-        addInt(4, "View Radius", 16, 96, "m", () -> liveCfg.viewRadiusBlocks, v -> { liveCfg.viewRadiusBlocks = v; triggerInstantReload(); }, () -> { liveCfg.viewRadiusBlocks = defCfg.viewRadiusBlocks; triggerInstantReload(); });
+        // Tab 3: Physics & Immersion
+        addBool(3, "Carved Footpath", () -> liveCfg.carvedFootpath, v -> liveCfg.carvedFootpath = v, () -> liveCfg.carvedFootpath = defCfg.carvedFootpath);
+        addFloat(3, "Step Push Force", 0.20f, 2.00f, "x", () -> liveCfg.trampleForce, v -> liveCfg.trampleForce = v, () -> liveCfg.trampleForce = defCfg.trampleForce);
+        addFloat(3, "Path Recovery Time", 1.0f, 25.0f, "s", () -> liveCfg.pathRecoverySec, v -> liveCfg.pathRecoverySec = v, () -> liveCfg.pathRecoverySec = defCfg.pathRecoverySec);
+        addFloat(3, "Footpath Width", 0.20f, 1.20f, "m", () -> liveCfg.pathWidth, v -> liveCfg.pathWidth = v, () -> liveCfg.pathWidth = defCfg.pathWidth);
+        addBool(3, "Anti-Block Clipping", () -> liveCfg.antiClipping, v -> liveCfg.antiClipping = v, () -> liveCfg.antiClipping = defCfg.antiClipping);
+        addBool(3, "Dirt Dust Particles", () -> liveCfg.enableDirtDust, v -> liveCfg.enableDirtDust = v, () -> liveCfg.enableDirtDust = defCfg.enableDirtDust);
+        addFloat(3, "Grass Rustle Sound", 0.00f, 1.00f, "%", () -> liveCfg.grassRustleVolume, v -> liveCfg.grassRustleVolume = v, () -> liveCfg.grassRustleVolume = defCfg.grassRustleVolume);
     }
+
     private void addBool(int tab, String name, Supplier<Boolean> get, Consumer<Boolean> set, Runnable reset) {
         allRows.add(new OptionRow(tab, name, () -> {
             boolean val = get.get();
@@ -114,7 +115,6 @@ public class DenseGrassConfigScreen extends Screen {
     private void addFloat(int tab, String name, float min, float max, String suf, Supplier<Float> get, Consumer<Float> set, Runnable reset) {
         allRows.add(new OptionRow(tab, name, () -> new FloatSlider(min, max, suf, get.get(), set), reset));
     }
-
     private List<OptionRow> getVisibleRows() {
         List<OptionRow> list = new ArrayList<>();
         String q = searchQuery.trim().toLowerCase(Locale.ROOT);
@@ -130,12 +130,12 @@ public class DenseGrassConfigScreen extends Screen {
 
     private void rebuildUI() {
         this.clearChildren();
-        int pad = 14;
+        int pad = 16;
         int fullW = this.width - pad * 2;
-        String[] tabs = {"1. Style Grass", "2. Color Grass", "3. Physical Grass", "4. Grass Movements", "5. Grass Customization"};
-        int tabW = (fullW - 16) / 5;
+        String[] tabs = {"1. Shape & Density", "2. Color & Light", "3. Wind Motion", "4. Physics & Audio"};
+        int tabW = (fullW - 12) / 4;
 
-        for (int t = 0; t != 5; t++) {
+        for (int t = 0; t != 4; t++) {
             final int idx = t;
             ButtonWidget tb = ButtonWidget.builder(Text.literal(tabs[t]), b -> {
                 activeTab = idx; scrollOffset = 0; rebuildUI();
@@ -144,15 +144,19 @@ public class DenseGrassConfigScreen extends Screen {
             this.addDrawableChild(tb);
         }
 
-        searchBox = new TextFieldWidget(this.textRenderer, pad + 20, 44, fullW - 40, 16, Text.literal("Search..."));
-        searchBox.setPlaceholder(Text.literal("Search..."));
+        searchBox = new TextFieldWidget(this.textRenderer, pad, 44, fullW - 96, 16, Text.literal("Search..."));
+        searchBox.setPlaceholder(Text.literal("Search options..."));
         searchBox.setText(searchQuery);
         searchBox.setChangedListener(s -> { searchQuery = s; scrollOffset = 0; rebuildUI(); });
         this.addDrawableChild(searchBox);
 
+        this.addDrawableChild(ButtonWidget.builder(Text.literal("Reload Grass"), b -> {
+            triggerInstantReload();
+        }).dimensions(this.width - pad - 92, 44, 92, 16).build());
+
         List<OptionRow> rows = getVisibleRows();
         int listTop = 66;
-        int rowH = 22;
+        int rowH = 21;
         int maxVisible = Math.max(1, (this.height - 96) / rowH);
         if (scrollOffset > Math.max(0, rows.size() - maxVisible)) scrollOffset = Math.max(0, rows.size() - maxVisible);
 
@@ -185,13 +189,14 @@ public class DenseGrassConfigScreen extends Screen {
             if (this.client != null) this.client.setScreen(this.parent);
         }).dimensions(this.width / 2 + 4, botY, botW, 18).build());
     }
+
     @Override
     protected void init() { rebuildUI(); }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         List<OptionRow> rows = getVisibleRows();
-        int maxVisible = Math.max(1, (this.height - 96) / 22);
+        int maxVisible = Math.max(1, (this.height - 96) / 21);
         if (rows.size() > maxVisible) {
             scrollOffset = Math.max(0, Math.min(rows.size() - maxVisible, scrollOffset - (int) Math.signum(verticalAmount)));
             rebuildUI();
@@ -203,16 +208,16 @@ public class DenseGrassConfigScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         this.renderBackground(context, mouseX, mouseY, delta);
-        context.fill(10, 62, this.width - 10, this.height - 28, 0x55000000);
+        context.fill(12, 63, this.width - 12, this.height - 28, 0x55000000);
         super.render(context, mouseX, mouseY, delta);
         context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 8, 0xFFFFFF);
 
         List<OptionRow> rows = getVisibleRows();
-        int maxVisible = Math.max(1, (this.height - 96) / 22);
+        int maxVisible = Math.max(1, (this.height - 96) / 21);
         for (int i = 0; i != maxVisible && (i + scrollOffset) != rows.size(); i++) {
             OptionRow r = rows.get(i + scrollOffset);
-            int y = 66 + i * 22;
-            context.drawTextWithShadow(this.textRenderer, r.name, 22, y + 5, 0xE0E0E0);
+            int y = 66 + i * 21;
+            context.drawTextWithShadow(this.textRenderer, r.name, 24, y + 5, 0xE0E0E0);
         }
     }
 
@@ -223,13 +228,7 @@ public class DenseGrassConfigScreen extends Screen {
         if (this.client != null) this.client.setScreen(this.parent);
     }
 
-    private String getStyleLabel() {
-        if (liveCfg.grassStyle == DenseGrassConfig.GrassStyle.BANDED_RIBBON) return "BANDED_RIBBON";
-        if (liveCfg.grassStyle == DenseGrassConfig.GrassStyle.WILD_MEADOW) return "WILD_MEADOW";
-        return "SILK_TAPERED";
-    }
-
-    private static class IntSlider extends SliderWidget {
+    private class IntSlider extends SliderWidget {
         private final int min, max;
         private final String suf;
         private final Consumer<Integer> onChange;
@@ -252,7 +251,7 @@ public class DenseGrassConfigScreen extends Screen {
         }
     }
 
-    private static class FloatSlider extends SliderWidget {
+    private class FloatSlider extends SliderWidget {
         private final float min, max;
         private final String suf;
         private final Consumer<Float> onChange;
@@ -266,8 +265,12 @@ public class DenseGrassConfigScreen extends Screen {
         @Override
         protected void updateMessage() {
             float val = (float) (min + this.value * (max - min));
-            if ("%".equals(suf)) setMessage(Text.literal("Value: " + Math.round(val * 100.0f) + "%"));
-            else setMessage(Text.literal(String.format(Locale.ROOT, "Value: %.2f%s", val, suf)));
+            if ("%".equals(suf)) {
+                float pct = max <= 2.0f ? val * 100.0f : val;
+                setMessage(Text.literal("Value: " + Math.round(pct) + "%"));
+            } else {
+                setMessage(Text.literal(String.format(Locale.ROOT, "Value: %.2f%s", val, suf)));
+            }
         }
 
         @Override
