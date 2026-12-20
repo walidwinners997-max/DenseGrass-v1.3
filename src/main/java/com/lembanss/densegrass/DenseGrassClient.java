@@ -44,7 +44,7 @@ public class DenseGrassClient implements ClientModInitializer {
     private static final Identifier TEX_MEADOW = Identifier.of("densegrass", "dynamic/meadow_blade");
     private static boolean texturesBuilt = false;
 
-    private static final int MAX_BLADES = 220000;
+    private static final int MAX_BLADES = 380000;
     private static final float[] B_X = new float[MAX_BLADES];
     private static final float[] B_Y = new float[MAX_BLADES];
     private static final float[] B_Z = new float[MAX_BLADES];
@@ -68,6 +68,7 @@ public class DenseGrassClient implements ClientModInitializer {
     private static final float[] B_MAX_Z = new float[MAX_BLADES];
     private static final byte[] B_SKY_L = new byte[MAX_BLADES];
     private static final byte[] B_BLK_L = new byte[MAX_BLADES];
+    private static final int[] B_PACKED_LIGHT = new int[MAX_BLADES];
     private static final long[] B_BLOCK_KEY = new long[MAX_BLADES];
     private static int bladeCount = 0;
 
@@ -82,7 +83,7 @@ public class DenseGrassClient implements ClientModInitializer {
     private static boolean lastReplaceVanilla = true;
     private static volatile boolean dirtyFlag = true;
 
-    private static final int MAX_ACTIVE_PUSH = 64;
+    private static final int MAX_ACTIVE_PUSH = 56;
     private static final float[] AP_X = new float[MAX_ACTIVE_PUSH];
     private static final float[] AP_Y = new float[MAX_ACTIVE_PUSH];
     private static final float[] AP_Z = new float[MAX_ACTIVE_PUSH];
@@ -104,7 +105,7 @@ public class DenseGrassClient implements ClientModInitializer {
     private static int trailIdx = 0;
     private static double prevStepX = 0.0, prevStepZ = 0.0;
 
-    private static final int MAX_ENT_TRAIL = 96;
+    private static final int MAX_ENT_TRAIL = 80;
     private static final float[] ETR_X = new float[MAX_ENT_TRAIL];
     private static final float[] ETR_Y = new float[MAX_ENT_TRAIL];
     private static final float[] ETR_Z = new float[MAX_ENT_TRAIL];
@@ -202,7 +203,6 @@ public class DenseGrassClient implements ClientModInitializer {
             for (int x = 0; x != w; x++) {
                 float dist = Math.abs(x - cx);
 
-                // Silk (Ultra-sharp anti-aliased edge)
                 float sCov = MathHelper.clamp((silkHalfW + feather * 0.5f - dist) / feather, 0.0f, 1.0f) * topAlpha;
                 if (sCov > 0.01f && x >= 6 && w - 6 > x) {
                     int a = (int) (sCov * 255.0f);
@@ -212,7 +212,6 @@ public class DenseGrassClient implements ClientModInitializer {
                     silkImg.setColor(x, y, 0x00000000);
                 }
 
-                // Ribbon (Flat-topped anti-aliased edge)
                 float rCov = MathHelper.clamp((ribHalfW + feather * 0.5f - dist) / feather, 0.0f, 1.0f) * topAlpha;
                 if (rCov > 0.01f && x >= 6 && w - 6 > x) {
                     int a = (int) (rCov * 255.0f);
@@ -222,7 +221,6 @@ public class DenseGrassClient implements ClientModInitializer {
                     ribImg.setColor(x, y, 0x00000000);
                 }
 
-                // Meadow (Soft anti-aliased edge)
                 float mCov = MathHelper.clamp((meadowHalfW + feather * 0.5f - dist) / feather, 0.0f, 1.0f) * topAlpha;
                 if (mCov > 0.01f && x >= 6 && w - 6 > x) {
                     int a = (int) (mCov * 255.0f);
@@ -310,7 +308,7 @@ public class DenseGrassClient implements ClientModInitializer {
             pushActive(TR_X[t], TR_Y[t], TR_Z[t], TR_DX[t], TR_DZ[t], pathRad, life, (byte) 1);
         }
 
-        Box scan = client.player.getBoundingBox().expand(14.0, 4.0, 14.0);
+        Box scan = client.player.getBoundingBox().expand(12.0, 4.0, 12.0);
         for (Entity e : client.world.getOtherEntities(client.player, scan)) {
             if (e instanceof LivingEntity le && le.isAlive()) {
                 float rad = MathHelper.clamp(le.getWidth() * 0.78f + 0.25f, 0.50f, 1.30f);
@@ -497,6 +495,7 @@ public class DenseGrassClient implements ClientModInitializer {
         B_MAX_Z[dst] = B_MAX_Z[src];
         B_SKY_L[dst] = B_SKY_L[src];
         B_BLK_L[dst] = B_BLK_L[src];
+        B_PACKED_LIGHT[dst] = B_PACKED_LIGHT[src];
         B_BLOCK_KEY[dst] = B_BLOCK_KEY[src];
     }
 
@@ -527,41 +526,44 @@ public class DenseGrassClient implements ClientModInitializer {
         boolean isBand = cfg.grassStyle == GrassStyle.BANDED_RIBBON;
         float varNorm = MathHelper.clamp((cfg.heightVariance - 1.0f) / 99.0f, 0.0f, 1.0f);
 
-        for (int ox = -radius; ox <= radius; ox++) {
-            for (int oz = -radius; oz <= radius; oz++) {
-                int distSq = ox * ox + oz * oz;
-                if (distSq > radSq) continue;
+        for (int r = 0; r <= radius; r++) {
+            for (int ox = -r; ox <= r; ox++) {
+                for (int oz = -r; oz <= r; oz++) {
+                    if (Math.max(Math.abs(ox), Math.abs(oz)) != r) continue;
+                    int distSq = ox * ox + oz * oz;
+                    if (distSq > radSq) continue;
 
-                int bx = cx + ox;
-                int bz = cz + oz;
-                if (!world.isChunkLoaded(bx >> 4, bz >> 4)) continue;
+                    int bx = cx + ox;
+                    int bz = cz + oz;
+                    if (!world.isChunkLoaded(bx >> 4, bz >> 4)) continue;
 
-                if (cfg.meadowSparsity > 0.005f) {
-                    float organicPatch = organicNoise2D(bx * 0.14f, bz * 0.14f);
-                    if (cfg.meadowSparsity > organicPatch) continue;
-                }
+                    if (cfg.meadowSparsity > 0.005f) {
+                        float organicPatch = organicNoise2D(bx * 0.14f, bz * 0.14f);
+                        if (cfg.meadowSparsity > organicPatch) continue;
+                    }
 
-                float dist = MathHelper.sqrt(distSq);
-                float jitterDist = dist + (hashFloat(bx, 11, bz) - 0.5f) * 5.0f;
-                int count;
-                if (jitterDist <= 14.0f) {
-                    count = targetPerBlock;
-                } else if (jitterDist <= 24.0f) {
-                    float f = (jitterDist - 14.0f) / 10.0f;
-                    count = Math.max(8, Math.round(MathHelper.lerp(f, targetPerBlock, targetPerBlock * 0.28f)));
-                } else {
-                    count = Math.max(4, targetPerBlock / 9);
-                }
+                    float dist = MathHelper.sqrt(distSq);
+                    float jitterDist = dist + (hashFloat(bx, 11, bz) - 0.5f) * 4.5f;
+                    int count;
+                    if (jitterDist <= 14.0f) {
+                        count = targetPerBlock;
+                    } else if (jitterDist <= 24.0f) {
+                        float f = (jitterDist - 14.0f) / 10.0f;
+                        count = Math.max(8, Math.round(MathHelper.lerp(f, targetPerBlock, targetPerBlock * 0.28f)));
+                    } else {
+                        count = Math.max(4, targetPerBlock / 9);
+                    }
 
-                int foundLayers = 0;
-                for (int dy = 20; dy >= -20; dy--) {
-                    int by = cy + dy;
-                    if (!isValidGrassSurface(world, bx, by, bz)) continue;
-                    foundLayers++;
-                    if (foundLayers > 2) break;
+                    int foundLayers = 0;
+                    for (int dy = 20; dy >= -20; dy--) {
+                        int by = cy + dy;
+                        if (!isValidGrassSurface(world, bx, by, bz)) continue;
+                        foundLayers++;
+                        if (foundLayers > 2) break;
 
-                    populateSingleBlock(world, bx, by, bz, count, isWild, isBand, varNorm, cfg);
-                    if (bladeCount == MAX_BLADES) return;
+                        populateSingleBlock(world, bx, by, bz, count, isWild, isBand, varNorm, cfg);
+                        if (bladeCount == MAX_BLADES) return;
+                    }
                 }
             }
         }
@@ -583,7 +585,6 @@ public class DenseGrassClient implements ClientModInitializer {
         float preM1 = lockEnd >= 0.36f ? 0.0f : (float) Math.pow((0.36f - lockEnd) / Math.max(0.01f, reach), curvePow);
         float preM2 = lockEnd >= 0.72f ? 0.0f : (float) Math.pow((0.72f - lockEnd) / Math.max(0.01f, reach), curvePow);
 
-        // Compute organic height noise and ground color ONCE per block for massive CPU speedup
         float blockHeightNoise = organicNoise2D(bx * 0.21f, bz * 0.21f);
 
         MUT_POS.set(bx, by, bz);
@@ -605,93 +606,94 @@ public class DenseGrassClient implements ClientModInitializer {
         }
 
         MUT_POS.set(bx, by + 1, bz);
-        byte skyLight = (byte) world.getLightLevel(LightType.SKY, MUT_POS);
-        byte blockLight = (byte) world.getLightLevel(LightType.BLOCK, MUT_POS);
-        float shade = cfg.shaderShadowSync ? (0.68f + (skyLight / 15.0f) * 0.32f) : 1.0f;
+        int skyL = world.getLightLevel(LightType.SKY, MUT_POS);
+        int blkL = world.getLightLevel(LightType.BLOCK, MUT_POS);
+        byte skyLight = (byte) skyL;
+        byte blockLight = (byte) blkL;
+        int packedLight = LightmapTextureManager.pack(blkL, skyL);
+        float shade = cfg.shaderShadowSync ? (0.76f + (skyL / 15.0f) * 0.24f) : 1.0f;
 
         boolean blkW = isBlockedSide(world, bx - 1, by + 1, bz);
         boolean blkE = isBlockedSide(world, bx + 1, by + 1, bz);
         boolean blkN = isBlockedSide(world, bx, by + 1, bz - 1);
         boolean blkS = isBlockedSide(world, bx, by + 1, bz + 1);
 
-        int clumpCount = Math.max(6, Math.min(12, count / 3));
-        for (int c = 0; c != clumpCount; c++) {
-            long cSeed = mix(blockHash, (c + 1L) * 918273645L);
-            float clumpX = bx - 0.14f + nextFloat(cSeed, 1) * 1.28f;
-            float clumpZ = bz - 0.14f + nextFloat(cSeed, 2) * 1.28f;
-            float clumpRadius = 0.28f + nextFloat(cSeed, 3) * 0.28f;
+        float seedOffX = nextFloat(blockHash, 1);
+        float seedOffZ = nextFloat(blockHash, 2);
 
-            int inClump = (count / clumpCount) + (c == 0 ? (count % clumpCount) : 0);
-            for (int b = 0; b != inClump; b++) {
-                if (bladeCount == MAX_BLADES) return;
-                long s = mix(cSeed, (b + 1L) * 2654435761L);
+        for (int b = 0; b != count; b++) {
+            if (bladeCount == MAX_BLADES) return;
+            long s = mix(blockHash, (b + 1L) * 2654435761L);
 
-                float rNorm = (nextFloat(s, 1) + nextFloat(s, 2)) * 0.5f;
-                float theta = nextFloat(s, 3) * 6.283185f;
-                float wx = clumpX + MathHelper.cos(theta) * (rNorm * clumpRadius);
-                float wz = clumpZ + MathHelper.sin(theta) * (rNorm * clumpRadius);
+            float u = (seedOffX + b * 0.75487766f) % 1.0f;
+            float v = (seedOffZ + b * 0.56984029f) % 1.0f;
+            float jx = MathHelper.clamp(u + (nextFloat(s, 1) - 0.5f) * 0.14f, 0.0f, 1.0f);
+            float jz = MathHelper.clamp(v + (nextFloat(s, 2) - 0.5f) * 0.14f, 0.0f, 1.0f);
 
-                int realBx = MathHelper.floor(wx);
-                int realBz = MathHelper.floor(wz);
-                int realBy = (realBx == bx && realBz == bz) ? by : findNearbyGrass(world, realBx, by, realBz);
-                if (realBy == Integer.MIN_VALUE) continue;
+            float wx = bx - 0.06f + jx * 1.12f;
+            float wz = bz - 0.06f + jz * 1.12f;
 
-                float localX = wx - realBx;
-                float localZ = wz - realBz;
-                if (0.04f > localX && !isValidGrassSurface(world, realBx - 1, realBy, realBz)) wx = realBx + 0.04f;
-                if (localX > 0.96f && !isValidGrassSurface(world, realBx + 1, realBy, realBz)) wx = realBx + 0.96f;
-                if (0.04f > localZ && !isValidGrassSurface(world, realBx, realBy, realBz - 1)) wz = realBz + 0.04f;
-                if (localZ > 0.96f && !isValidGrassSurface(world, realBx, realBy, realBz + 1)) wz = realBz + 0.96f;
+            int realBx = MathHelper.floor(wx);
+            int realBz = MathHelper.floor(wz);
+            int realBy = (realBx == bx && realBz == bz) ? by : findNearbyGrass(world, realBx, by, realBz);
+            if (realBy == Integer.MIN_VALUE) continue;
 
-                float ang = nextFloat(s, 4) * 6.283185f;
-                float localNoise = blockHeightNoise + (nextFloat(s, 11) - 0.5f) * 0.22f;
-                float waveScale = 1.0f + (localNoise - 0.5f) * (varNorm * 2.2f);
-                float baseH = (0.46f + nextFloat(s, 5) * 0.20f) * Math.max(0.18f, waveScale);
-                float wMult = 1.0f;
-                float extraLean = 0.0f;
+            float localX = wx - realBx;
+            float localZ = wz - realBz;
+            if (0.04f > localX && !isValidGrassSurface(world, realBx - 1, realBy, realBz)) wx = realBx + 0.04f;
+            if (localX > 0.96f && !isValidGrassSurface(world, realBx + 1, realBy, realBz)) wx = realBx + 0.96f;
+            if (0.04f > localZ && !isValidGrassSurface(world, realBx, realBy, realBz - 1)) wz = realBz + 0.04f;
+            if (localZ > 0.96f && !isValidGrassSurface(world, realBx, realBy, realBz + 1)) wz = realBz + 0.96f;
 
-                if (varNorm > 0.05f && 0.16f > nextFloat(s, 6)) {
-                    baseH *= (1.22f + nextFloat(s, 7) * (varNorm * 1.55f));
-                    wMult = 1.12f;
-                    extraLean = 0.10f + nextFloat(s, 8) * 0.12f;
-                }
-                if (isWild) baseH *= (1.15f + nextFloat(s, 13) * 0.25f);
+            float ang = nextFloat(s, 4) * 6.283185f;
+            float localNoise = blockHeightNoise + (nextFloat(s, 11) - 0.5f) * 0.22f;
+            float waveScale = 1.0f + (localNoise - 0.5f) * (varNorm * 2.2f);
+            float baseH = (0.46f + nextFloat(s, 5) * 0.20f) * Math.max(0.18f, waveScale);
+            float wMult = 1.0f;
+            float extraLean = 0.0f;
 
-                float baseW = isBand ? 0.068f : (isWild ? 0.056f : 0.062f);
-                float lean = (isWild ? 0.20f : (isBand ? 0.05f : 0.10f)) + nextFloat(s, 9) * (isBand ? 0.06f : 0.12f) + extraLean;
-                float pad = Math.max(0.035f, (baseW * cfg.strandWidth * wMult) * 0.75f);
-
-                float shadeVar = nextFloat(s, 12);
-                float bladeShade = 0.90f + shadeVar * 0.16f;
-                float warmShift = (shadeVar - 0.5f) * Math.min(0.10f, cfg.hueShiftDeg / 350.0f);
-                float bright = Math.min(1.18f, cfg.fieldBrightness * (0.95f + (cfg.tipBrightness - 1.0f) * 0.35f)) * shade * bladeShade;
-
-                int idx = bladeCount++;
-                B_X[idx] = wx;
-                B_Y[idx] = realBy + 0.96f;
-                B_Z[idx] = wz;
-                B_H[idx] = baseH * cfg.strandHeight;
-                B_W[idx] = baseW * cfg.strandWidth * wMult;
-                B_SIN[idx] = MathHelper.sin(ang);
-                B_COS[idx] = MathHelper.cos(ang);
-                B_LEAN[idx] = lean;
-                B_PHASE[idx] = nextFloat(s, 10) * 6.283185f;
-                B_M1[idx] = preM1;
-                B_M2[idx] = preM2;
-                B_SKY_L[idx] = skyLight;
-                B_BLK_L[idx] = blockLight;
-                B_R0[idx] = MathHelper.clamp(baseR * 0.86f * shade * bladeShade, 0.0f, 1.0f);
-                B_G0[idx] = MathHelper.clamp(baseG * 0.88f * shade * bladeShade, 0.0f, 1.0f);
-                B_B0[idx] = MathHelper.clamp(baseB * 0.84f * shade * bladeShade, 0.0f, 1.0f);
-                B_R1[idx] = MathHelper.clamp((baseR * (1.0f + warmShift)) * bright, 0.0f, 1.0f);
-                B_G1[idx] = MathHelper.clamp((baseG * (1.0f + Math.abs(warmShift) * 0.45f)) * bright, 0.0f, 1.0f);
-                B_B1[idx] = MathHelper.clamp((baseB * (1.0f - warmShift * 0.5f)) * bright, 0.0f, 1.0f);
-                B_MIN_X[idx] = blkW ? realBx + pad : realBx - 2.0f;
-                B_MAX_X[idx] = blkE ? realBx + 1.0f - pad : realBx + 3.0f;
-                B_MIN_Z[idx] = blkN ? realBz + pad : realBz - 2.0f;
-                B_MAX_Z[idx] = blkS ? realBz + 1.0f - pad : realBz + 3.0f;
-                B_BLOCK_KEY[idx] = BlockPos.asLong(realBx, realBy, realBz);
+            if (varNorm > 0.05f && 0.16f > nextFloat(s, 6)) {
+                baseH *= (1.22f + nextFloat(s, 7) * (varNorm * 1.55f));
+                wMult = 1.12f;
+                extraLean = 0.10f + nextFloat(s, 8) * 0.12f;
             }
+            if (isWild) baseH *= (1.15f + nextFloat(s, 13) * 0.25f);
+
+            float baseW = isBand ? 0.072f : (isWild ? 0.060f : 0.066f);
+            float lean = (isWild ? 0.20f : (isBand ? 0.05f : 0.10f)) + nextFloat(s, 9) * (isBand ? 0.06f : 0.12f) + extraLean;
+            float pad = Math.max(0.035f, (baseW * cfg.strandWidth * wMult) * 0.75f);
+
+            float shadeVar = nextFloat(s, 12);
+            float bladeShade = 0.90f + shadeVar * 0.16f;
+            float warmShift = (shadeVar - 0.5f) * Math.min(0.10f, cfg.hueShiftDeg / 350.0f);
+            float bright = Math.min(1.18f, cfg.fieldBrightness * (0.95f + (cfg.tipBrightness - 1.0f) * 0.35f)) * shade * bladeShade;
+
+            int idx = bladeCount++;
+            B_X[idx] = wx;
+            B_Y[idx] = realBy + 0.96f;
+            B_Z[idx] = wz;
+            B_H[idx] = baseH * cfg.strandHeight;
+            B_W[idx] = baseW * cfg.strandWidth * wMult;
+            B_SIN[idx] = MathHelper.sin(ang);
+            B_COS[idx] = MathHelper.cos(ang);
+            B_LEAN[idx] = lean;
+            B_PHASE[idx] = nextFloat(s, 10) * 6.283185f;
+            B_M1[idx] = preM1;
+            B_M2[idx] = preM2;
+            B_SKY_L[idx] = skyLight;
+            B_BLK_L[idx] = blockLight;
+            B_PACKED_LIGHT[idx] = packedLight;
+            B_R0[idx] = MathHelper.clamp(baseR * 0.86f * shade * bladeShade, 0.0f, 1.0f);
+            B_G0[idx] = MathHelper.clamp(baseG * 0.88f * shade * bladeShade, 0.0f, 1.0f);
+            B_B0[idx] = MathHelper.clamp(baseB * 0.84f * shade * bladeShade, 0.0f, 1.0f);
+            B_R1[idx] = MathHelper.clamp((baseR * (1.0f + warmShift)) * bright, 0.0f, 1.0f);
+            B_G1[idx] = MathHelper.clamp((baseG * (1.0f + Math.abs(warmShift) * 0.45f)) * bright, 0.0f, 1.0f);
+            B_B1[idx] = MathHelper.clamp((baseB * (1.0f - warmShift * 0.5f)) * bright, 0.0f, 1.0f);
+            B_MIN_X[idx] = blkW ? realBx + pad : realBx - 2.0f;
+            B_MAX_X[idx] = blkE ? realBx + 1.0f - pad : realBx + 3.0f;
+            B_MIN_Z[idx] = blkN ? realBz + pad : realBz - 2.0f;
+            B_MAX_Z[idx] = blkS ? realBz + 1.0f - pad : realBz + 3.0f;
+            B_BLOCK_KEY[idx] = BlockPos.asLong(realBx, realBy, realBz);
         }
     }
 
@@ -748,6 +750,7 @@ public class DenseGrassClient implements ClientModInitializer {
         DenseGrassConfig cfg = DenseGrassConfig.get();
         if (!cfg.enabled || bladeCount == 0 || context.world() == null || context.camera() == null) return;
 
+        MinecraftClient client = MinecraftClient.getInstance();
         Vec3d cam = context.camera().getPos();
         float camX = (float) cam.x, camY = (float) cam.y, camZ = (float) cam.z;
         Vector3f look = context.camera().getHorizontalPlane();
@@ -757,9 +760,10 @@ public class DenseGrassClient implements ClientModInitializer {
         float maxRSq = maxR * maxR;
         float fadeSq = (maxR * 0.80f) * (maxR * 0.80f);
 
+        float tickDelta = context.tickCounter().getTickDelta(false);
         long nowTick = context.world().getTime();
-        float tSec = (nowTick + context.tickCounter().getTickDelta(false)) * 0.05f;
-        float skyDarkness = context.world().getSkyBrightness(1.0f);
+        float tSec = (nowTick + tickDelta) * 0.05f;
+        float skyDarkness = context.world().getSkyBrightness(tickDelta);
         boolean isRaining = context.world().isRaining();
 
         float speed = cfg.rippleSpeed * 3.8f;
@@ -781,6 +785,10 @@ public class DenseGrassClient implements ClientModInitializer {
         matrices.translate(-camX, -camY, -camZ);
         Matrix4f mat = matrices.peek().getPositionMatrix();
 
+        // Enable Lightmap & Shader-compatible Cutout vertex format (Iris / Oculus / Sodium friendly!)
+        if (client.gameRenderer != null) {
+            client.gameRenderer.getLightmapTextureManager().enable();
+        }
         RenderSystem.enableDepthTest();
         RenderSystem.disableCull();
         RenderSystem.enableBlend();
@@ -790,9 +798,9 @@ public class DenseGrassClient implements ClientModInitializer {
         GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
         GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_LINEAR);
         GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_LINEAR);
-        RenderSystem.setShader(GameRenderer::getPositionTexColorProgram);
+        RenderSystem.setShader(GameRenderer::getRenderTypeCutoutProgram);
 
-        BufferBuilder buf = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+        BufferBuilder buf = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR_TEXTURE_LIGHT_NORMAL);
         int drawn = 0;
 
         for (int i = 0; i != bladeCount; i++) {
@@ -801,10 +809,9 @@ public class DenseGrassClient implements ClientModInitializer {
             float distSq = dx * dx + dz * dz;
             if (distSq > maxRSq) continue;
 
-            // Aggressive frustum cone culling behind/far-side of camera for high FPS
             float dot = dx * lookX + dz * lookZ;
-            if (distSq > 9.0f && dot < -1.5f) continue;
-            if (distSq > 64.0f && (dot * dot) < distSq * 0.16f && dot < 0.0f) continue;
+            if (distSq > 6.25f && dot < -1.0f) continue;
+            if (distSq > 49.0f && (dot * dot) < distSq * 0.22f && dot < 0.0f) continue;
 
             float h = B_H[i];
             if (distSq > fadeSq) {
@@ -835,27 +842,31 @@ public class DenseGrassClient implements ClientModInitializer {
             float bendZ = (sinA * B_LEAN[i] * 0.65f + totalWind * windDirZ) * h;
             float squash = Math.min(0.42f, totalWind * 0.32f + (isRaining ? 0.08f : 0.0f));
 
-            float lightMulR = 1.0f, lightMulG = 1.0f, lightMulB = 1.0f;
+            float r0 = B_R0[i], g0 = B_G0[i], b0 = B_B0[i];
+            float sheen = 1.0f + gustPush * sheenStr * 0.25f * skyDarkness;
+            float r1 = Math.min(1.0f, B_R1[i] * sheen);
+            float g1c = Math.min(1.0f, B_G1[i] * sheen);
+            float b1 = Math.min(1.0f, B_B1[i] * sheen);
+
+            // Natural time-of-day & night lighting (desaturates green in dark night so grass never looks neon/painted)
             if (doNight) {
                 float skyLvl = (B_SKY_L[i] / 15.0f) * skyDarkness;
                 float blkLvl = B_BLK_L[i] / 15.0f;
-                float combined = Math.max(0.14f, Math.max(skyLvl, blkLvl));
-                float warmTorch = Math.max(0.0f, blkLvl - skyLvl);
-                lightMulR = Math.min(1.0f, combined + warmTorch * 0.14f);
-                lightMulG = Math.min(1.0f, combined + warmTorch * 0.05f);
-                lightMulB = Math.min(1.0f, combined * (1.0f - warmTorch * 0.12f));
+                float totalLight = Math.max(skyLvl, blkLvl);
+                float nightFactor = MathHelper.clamp(1.0f - totalLight * 1.35f, 0.0f, 0.72f);
+
+                float lum0 = r0 * 0.30f + g0 * 0.59f + b0 * 0.11f;
+                r0 = MathHelper.lerp(nightFactor, r0, lum0 * 0.85f);
+                g0 = MathHelper.lerp(nightFactor, g0, lum0 * 0.92f);
+                b0 = MathHelper.lerp(nightFactor, b0, lum0 * 1.12f);
+
+                float lum1 = r1 * 0.30f + g1c * 0.59f + b1 * 0.11f;
+                r1 = MathHelper.lerp(nightFactor, r1, lum1 * 0.85f);
+                g1c = MathHelper.lerp(nightFactor, g1c, lum1 * 0.92f);
+                b1 = MathHelper.lerp(nightFactor, b1, lum1 * 1.12f);
             }
 
-            float sheen = 1.0f + gustPush * sheenStr * 0.25f;
-            float r0 = B_R0[i] * lightMulR;
-            float g0 = B_G0[i] * lightMulG;
-            float b0 = B_B0[i] * lightMulB;
-            float r1 = Math.min(1.0f, B_R1[i] * sheen) * lightMulR;
-            float g1c = Math.min(1.0f, B_G1[i] * sheen) * lightMulG;
-            float b1 = Math.min(1.0f, B_B1[i] * sheen) * lightMulB;
-
-            // Spatial filter: only run push loop within 11 blocks of camera for maximum FPS
-            if (doPush && 121.0f > distSq) {
+            if (doPush && 100.0f > distSq) {
                 if (hasLivePlayer && 9.0f > distSq && 1.4f > Math.abs(by - livePlayerY)) {
                     float px = bx - livePlayerX, pz = bz - livePlayerZ;
                     float pDistSq = px * px + pz * pz;
@@ -913,32 +924,34 @@ public class DenseGrassClient implements ClientModInitializer {
                 bendZ = tipZ - bz - flutZ;
             }
 
-            int lod = distSq > 225.0f ? 2 : (distSq > 42.0f ? 1 : 0);
+            int lod = distSq > 144.0f ? 2 : (distSq > 30.0f ? 1 : 0);
             drawTexturedArcBlade(buf, mat, bx, by, bz, h * (1.0f - squash), w, sinA, cosA, bendX, bendZ,
-                    flutX, flutZ, r0, g0, b0, r1, g1c, b1, B_M1[i], B_M2[i], lod, styleId);
+                    flutX, flutZ, r0, g0, b0, r1, g1c, b1, B_M1[i], B_M2[i], B_PACKED_LIGHT[i], lod, styleId);
             drawn++;
         }
 
         if (drawn > 0) BufferRenderer.drawWithGlobalProgram(buf.end());
         RenderSystem.disableBlend();
         RenderSystem.enableCull();
+        if (client.gameRenderer != null) {
+            client.gameRenderer.getLightmapTextureManager().disable();
+        }
         matrices.pop();
     }
     private static void drawTexturedArcBlade(BufferBuilder buf, Matrix4f mat, float bx, float by, float bz,
                                              float h, float w, float sinA, float cosA, float bendX, float bendZ,
                                              float flutX, float flutZ, float r0, float g0, float b0,
-                                             float r1, float g1, float b1, float m1, float m2, int lod, int styleId) {
+                                             float r1, float g1, float b1, float m1, float m2, int light, int lod, int styleId) {
         float px = -sinA * w, pz = cosA * w;
-        // Geometric tapering makes close-up blades razor-smooth with zero pixelation
         float w1 = styleId == 0 ? 0.94f : (styleId == 1 ? 0.72f : 0.84f);
         float w2 = styleId == 0 ? 0.86f : (styleId == 1 ? 0.38f : 0.62f);
         float w3 = styleId == 0 ? 0.78f : (styleId == 1 ? 0.08f : 0.32f);
 
         if (lod == 2) {
-            buf.vertex(mat, bx - px, by, bz - pz).texture(0.05f, 0.98f).color(r0, g0, b0, 1.0f);
-            buf.vertex(mat, bx + px, by, bz + pz).texture(0.95f, 0.98f).color(r0, g0, b0, 1.0f);
-            buf.vertex(mat, bx + bendX + flutX + px * w3, by + h, bz + bendZ + flutZ + pz * w3).texture(0.95f, 0.02f).color(r1, g1, b1, 1.0f);
-            buf.vertex(mat, bx + bendX + flutX - px * w3, by + h, bz + bendZ + flutZ - pz * w3).texture(0.05f, 0.02f).color(r1, g1, b1, 1.0f);
+            buf.vertex(mat, bx - px, by, bz - pz).color(r0, g0, b0, 1.0f).texture(0.05f, 0.98f).light(light).normal(0.0f, 1.0f, 0.0f);
+            buf.vertex(mat, bx + px, by, bz + pz).color(r0, g0, b0, 1.0f).texture(0.95f, 0.98f).light(light).normal(0.0f, 1.0f, 0.0f);
+            buf.vertex(mat, bx + bendX + flutX + px * w3, by + h, bz + bendZ + flutZ + pz * w3).color(r1, g1, b1, 1.0f).texture(0.95f, 0.02f).light(light).normal(0.0f, 1.0f, 0.0f);
+            buf.vertex(mat, bx + bendX + flutX - px * w3, by + h, bz + bendZ + flutZ - pz * w3).color(r1, g1, b1, 1.0f).texture(0.05f, 0.02f).light(light).normal(0.0f, 1.0f, 0.0f);
             return;
         }
 
@@ -948,15 +961,15 @@ public class DenseGrassClient implements ClientModInitializer {
             float xm = bx + bendX * 0.42f, ym = by + h * 0.55f, zm = bz + bendZ * 0.42f;
             float xt = bx + bendX + flutX, yt = by + h,         zt = bz + bendZ + flutZ;
 
-            buf.vertex(mat, bx - px, by, bz - pz).texture(0.05f, 0.98f).color(r0, g0, b0, 1.0f);
-            buf.vertex(mat, bx + px, by, bz + pz).texture(0.95f, 0.98f).color(r0, g0, b0, 1.0f);
-            buf.vertex(mat, xm + px * w2, ym, zm + pz * w2).texture(0.95f, 0.45f).color(rB, gB, bB, 1.0f);
-            buf.vertex(mat, xm - px * w2, ym, zm - pz * w2).texture(0.05f, 0.45f).color(rB, gB, bB, 1.0f);
+            buf.vertex(mat, bx - px, by, bz - pz).color(r0, g0, b0, 1.0f).texture(0.05f, 0.98f).light(light).normal(0.0f, 1.0f, 0.0f);
+            buf.vertex(mat, bx + px, by, bz + pz).color(r0, g0, b0, 1.0f).texture(0.95f, 0.98f).light(light).normal(0.0f, 1.0f, 0.0f);
+            buf.vertex(mat, xm + px * w2, ym, zm + pz * w2).color(rB, gB, bB, 1.0f).texture(0.95f, 0.45f).light(light).normal(0.0f, 1.0f, 0.0f);
+            buf.vertex(mat, xm - px * w2, ym, zm - pz * w2).color(rB, gB, bB, 1.0f).texture(0.05f, 0.45f).light(light).normal(0.0f, 1.0f, 0.0f);
 
-            buf.vertex(mat, xm - px * w2, ym, zm - pz * w2).texture(0.05f, 0.45f).color(rB, gB, bB, 1.0f);
-            buf.vertex(mat, xm + px * w2, ym, zm + pz * w2).texture(0.95f, 0.45f).color(rB, gB, bB, 1.0f);
-            buf.vertex(mat, xt + px * w3, yt, zt + pz * w3).texture(0.95f, 0.02f).color(r1, g1, b1, 1.0f);
-            buf.vertex(mat, xt - px * w3, yt, zt - pz * w3).texture(0.05f, 0.02f).color(r1, g1, b1, 1.0f);
+            buf.vertex(mat, xm - px * w2, ym, zm - pz * w2).color(rB, gB, bB, 1.0f).texture(0.05f, 0.45f).light(light).normal(0.0f, 1.0f, 0.0f);
+            buf.vertex(mat, xm + px * w2, ym, zm + pz * w2).color(rB, gB, bB, 1.0f).texture(0.95f, 0.45f).light(light).normal(0.0f, 1.0f, 0.0f);
+            buf.vertex(mat, xt + px * w3, yt, zt + pz * w3).color(r1, g1, b1, 1.0f).texture(0.95f, 0.02f).light(light).normal(0.0f, 1.0f, 0.0f);
+            buf.vertex(mat, xt - px * w3, yt, zt - pz * w3).color(r1, g1, b1, 1.0f).texture(0.05f, 0.02f).light(light).normal(0.0f, 1.0f, 0.0f);
             return;
         }
 
@@ -966,20 +979,20 @@ public class DenseGrassClient implements ClientModInitializer {
         float x2 = bx + bendX * 0.50f, y2 = by + h * 0.72f, z2 = bz + bendZ * 0.50f;
         float x3 = bx + bendX + flutX, y3 = by + h,         z3 = bz + bendZ + flutZ;
 
-        buf.vertex(mat, bx - px, by, bz - pz).texture(0.05f, 0.98f).color(r0, g0, b0, 1.0f);
-        buf.vertex(mat, bx + px, by, bz + pz).texture(0.95f, 0.98f).color(r0, g0, b0, 1.0f);
-        buf.vertex(mat, x1 + px * w1, y1, z1 + pz * w1).texture(0.95f, 0.64f).color(rA, gA, bA, 1.0f);
-        buf.vertex(mat, x1 - px * w1, y1, z1 - pz * w1).texture(0.05f, 0.64f).color(rA, gA, bA, 1.0f);
+        buf.vertex(mat, bx - px, by, bz - pz).color(r0, g0, b0, 1.0f).texture(0.05f, 0.98f).light(light).normal(0.0f, 1.0f, 0.0f);
+        buf.vertex(mat, bx + px, by, bz + pz).color(r0, g0, b0, 1.0f).texture(0.95f, 0.98f).light(light).normal(0.0f, 1.0f, 0.0f);
+        buf.vertex(mat, x1 + px * w1, y1, z1 + pz * w1).color(rA, gA, bA, 1.0f).texture(0.95f, 0.64f).light(light).normal(0.0f, 1.0f, 0.0f);
+        buf.vertex(mat, x1 - px * w1, y1, z1 - pz * w1).color(rA, gA, bA, 1.0f).texture(0.05f, 0.64f).light(light).normal(0.0f, 1.0f, 0.0f);
 
-        buf.vertex(mat, x1 - px * w1, y1, z1 - pz * w1).texture(0.05f, 0.64f).color(rA, gA, bA, 1.0f);
-        buf.vertex(mat, x1 + px * w1, y1, z1 + pz * w1).texture(0.95f, 0.64f).color(rA, gA, bA, 1.0f);
-        buf.vertex(mat, x2 + px * w2, y2, z2 + pz * w2).texture(0.95f, 0.28f).color(rB, gB, bB, 1.0f);
-        buf.vertex(mat, x2 - px * w2, y2, z2 - pz * w2).texture(0.05f, 0.28f).color(rB, gB, bB, 1.0f);
+        buf.vertex(mat, x1 - px * w1, y1, z1 - pz * w1).color(rA, gA, bA, 1.0f).texture(0.05f, 0.64f).light(light).normal(0.0f, 1.0f, 0.0f);
+        buf.vertex(mat, x1 + px * w1, y1, z1 + pz * w1).color(rA, gA, bA, 1.0f).texture(0.95f, 0.64f).light(light).normal(0.0f, 1.0f, 0.0f);
+        buf.vertex(mat, x2 + px * w2, y2, z2 + pz * w2).color(rB, gB, bB, 1.0f).texture(0.95f, 0.28f).light(light).normal(0.0f, 1.0f, 0.0f);
+        buf.vertex(mat, x2 - px * w2, y2, z2 - pz * w2).color(rB, gB, bB, 1.0f).texture(0.05f, 0.28f).light(light).normal(0.0f, 1.0f, 0.0f);
 
-        buf.vertex(mat, x2 - px * w2, y2, z2 - pz * w2).texture(0.05f, 0.28f).color(rB, gB, bB, 1.0f);
-        buf.vertex(mat, x2 + px * w2, y2, z2 + pz * w2).texture(0.95f, 0.28f).color(rB, gB, bB, 1.0f);
-        buf.vertex(mat, x3 + px * w3, y3, z3 + pz * w3).texture(0.95f, 0.02f).color(r1, g1, b1, 1.0f);
-        buf.vertex(mat, x3 - px * w3, y3, z3 - pz * w3).texture(0.05f, 0.02f).color(r1, g1, b1, 1.0f);
+        buf.vertex(mat, x2 - px * w2, y2, z2 - pz * w2).color(rB, gB, bB, 1.0f).texture(0.05f, 0.28f).light(light).normal(0.0f, 1.0f, 0.0f);
+        buf.vertex(mat, x2 + px * w2, y2, z2 + pz * w2).color(rB, gB, bB, 1.0f).texture(0.95f, 0.28f).light(light).normal(0.0f, 1.0f, 0.0f);
+        buf.vertex(mat, x3 + px * w3, y3, z3 + pz * w3).color(r1, g1, b1, 1.0f).texture(0.95f, 0.02f).light(light).normal(0.0f, 1.0f, 0.0f);
+        buf.vertex(mat, x3 - px * w3, y3, z3 - pz * w3).color(r1, g1, b1, 1.0f).texture(0.05f, 0.02f).light(light).normal(0.0f, 1.0f, 0.0f);
     }
 
     private static long hashConfig(DenseGrassConfig cfg) {
