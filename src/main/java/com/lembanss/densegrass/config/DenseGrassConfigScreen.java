@@ -72,8 +72,8 @@ public class DenseGrassConfigScreen extends Screen {
         addBool(0, "Hide Vanilla Grass", () -> liveCfg.replaceVanillaGrass, v -> liveCfg.replaceVanillaGrass = v, () -> liveCfg.replaceVanillaGrass = defCfg.replaceVanillaGrass);
 
         // Tab 1: Color & Lighting
-        addFloat(1, "Root Shadow", 0.00f, 0.90f, "%", () -> liveCfg.rootShadow, v -> liveCfg.rootShadow = v, () -> liveCfg.rootShadow = defCfg.rootShadow);
-        addFloat(1, "Tip Color Reach", 0.00f, 0.70f, "%", () -> liveCfg.tipColorReach, v -> liveCfg.tipColorReach = v, () -> liveCfg.tipColorReach = defCfg.tipColorReach);
+        addFloat(1, "Root Shadow", 0.00f, 1.00f, "%", () -> liveCfg.rootShadow, v -> liveCfg.rootShadow = v, () -> liveCfg.rootShadow = defCfg.rootShadow);
+        addFloat(1, "Tip Color Reach", 0.00f, 0.80f, "%", () -> liveCfg.tipColorReach, v -> liveCfg.tipColorReach = v, () -> liveCfg.tipColorReach = defCfg.tipColorReach);
         addFloat(1, "Color Tint", -1.00f, 1.00f, "", () -> liveCfg.colorTint, v -> liveCfg.colorTint = v, () -> liveCfg.colorTint = defCfg.colorTint);
         addFloat(1, "Base Brightness", 0.40f, 1.40f, "%", () -> liveCfg.fieldBrightness, v -> liveCfg.fieldBrightness = v, () -> liveCfg.fieldBrightness = defCfg.fieldBrightness);
         addFloat(1, "Tip Brightness", 0.50f, 1.60f, "%", () -> liveCfg.tipBrightness, v -> liveCfg.tipBrightness = v, () -> liveCfg.tipBrightness = defCfg.tipBrightness);
