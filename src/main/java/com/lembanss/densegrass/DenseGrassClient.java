@@ -48,7 +48,6 @@ public class DenseGrassClient implements ClientModInitializer {
     private static final Identifier TEX_SHD_MEADOW = Identifier.of("densegrass", "dynamic/shd_meadow_blade");
     private static boolean texturesBuilt = false;
 
-    // Reflection-based Iris/Oculus shader detection (zero extra dependencies!)
     private static Object irisApiInstance = null;
     private static Method irisIsShaderPackInUse = null;
     private static boolean irisChecked = false;
@@ -235,19 +234,18 @@ public class DenseGrassClient implements ClientModInitializer {
             float t = 1.0f - (y / (float) (h - 1));
             float silkHalfW = maxHalf * (float) Math.pow(Math.max(0.0f, 1.0f - t), 1.35);
             float ribHalfW = maxHalf * (0.96f - 0.14f * t);
-            int ribLum = (int) (232 + 23 * t);
             float meadowHalfW = maxHalf * (float) Math.pow(Math.max(0.0f, 1.0f - t), 0.72);
             float topAlpha = y < 6 ? (y / 6.0f) : 1.0f;
+            // Pure 255 white at root (t -> 0) so root color matches ground block 100.0%!
+            int lum = (int) (255 - 8 * t);
 
             for (int x = 0; x != w; x++) {
                 float dist = Math.abs(x - cx);
 
-                // Smooth Anti-Aliased Textures for Vanilla
                 float sCov = MathHelper.clamp((silkHalfW + feather * 0.5f - dist) / feather, 0.0f, 1.0f) * topAlpha;
                 if (sCov > 0.01f && x >= 3 && w - 3 > x) {
                     int a = (int) (sCov * 255.0f);
-                    int glow = (int) (242 + 13 * Math.max(0.0f, 1.0f - dist / Math.max(1.0f, silkHalfW)));
-                    silkImg.setColor(x, y, (a << 24) | (glow << 16) | (glow << 8) | glow);
+                    silkImg.setColor(x, y, (a << 24) | (lum << 16) | (lum << 8) | lum);
                 } else {
                     silkImg.setColor(x, y, 0x00000000);
                 }
@@ -255,8 +253,7 @@ public class DenseGrassClient implements ClientModInitializer {
                 float rCov = MathHelper.clamp((ribHalfW + feather * 0.5f - dist) / feather, 0.0f, 1.0f) * topAlpha;
                 if (rCov > 0.01f && x >= 3 && w - 3 > x) {
                     int a = (int) (rCov * 255.0f);
-                    int ribCenter = Math.min(255, ribLum + (int) (10 * Math.max(0.0f, 1.0f - dist / Math.max(1.0f, ribHalfW))));
-                    ribImg.setColor(x, y, (a << 24) | (ribCenter << 16) | (ribCenter << 8) | ribCenter);
+                    ribImg.setColor(x, y, (a << 24) | (lum << 16) | (lum << 8) | lum);
                 } else {
                     ribImg.setColor(x, y, 0x00000000);
                 }
@@ -264,30 +261,25 @@ public class DenseGrassClient implements ClientModInitializer {
                 float mCov = MathHelper.clamp((meadowHalfW + feather * 0.5f - dist) / feather, 0.0f, 1.0f) * topAlpha;
                 if (mCov > 0.01f && x >= 3 && w - 3 > x) {
                     int a = (int) (mCov * 255.0f);
-                    int glow = (int) (240 + 15 * Math.max(0.0f, 1.0f - dist / Math.max(1.0f, meadowHalfW)));
-                    meadowImg.setColor(x, y, (a << 24) | (glow << 16) | (glow << 8) | glow);
+                    meadowImg.setColor(x, y, (a << 24) | (lum << 16) | (lum << 8) | lum);
                 } else {
                     meadowImg.setColor(x, y, 0x00000000);
                 }
 
-                // Crisp Cutout Textures for Shaders (zero jagged/pixelated alpha-test artifacts!)
                 if (dist <= silkHalfW && y >= 2 && x >= 3 && w - 3 > x) {
-                    int glow = (int) (242 + 13 * Math.max(0.0f, 1.0f - dist / Math.max(1.0f, silkHalfW)));
-                    shdSilkImg.setColor(x, y, 0xFF000000 | (glow << 16) | (glow << 8) | glow);
+                    shdSilkImg.setColor(x, y, 0xFF000000 | (lum << 16) | (lum << 8) | lum);
                 } else {
                     shdSilkImg.setColor(x, y, 0x00000000);
                 }
 
                 if (dist <= ribHalfW && y >= 2 && x >= 3 && w - 3 > x) {
-                    int ribCenter = Math.min(255, ribLum + (int) (10 * Math.max(0.0f, 1.0f - dist / Math.max(1.0f, ribHalfW))));
-                    shdRibImg.setColor(x, y, 0xFF000000 | (ribCenter << 16) | (ribCenter << 8) | ribCenter);
+                    shdRibImg.setColor(x, y, 0xFF000000 | (lum << 16) | (lum << 8) | lum);
                 } else {
                     shdRibImg.setColor(x, y, 0x00000000);
                 }
 
                 if (dist <= meadowHalfW && y >= 2 && x >= 3 && w - 3 > x) {
-                    int glow = (int) (240 + 15 * Math.max(0.0f, 1.0f - dist / Math.max(1.0f, meadowHalfW)));
-                    shdMeadowImg.setColor(x, y, 0xFF000000 | (glow << 16) | (glow << 8) | glow);
+                    shdMeadowImg.setColor(x, y, 0xFF000000 | (lum << 16) | (lum << 8) | lum);
                 } else {
                     shdMeadowImg.setColor(x, y, 0x00000000);
                 }
@@ -684,10 +676,10 @@ public class DenseGrassClient implements ClientModInitializer {
         long blockHash = hashBlock(bx, by, bz);
 
         MUT_POS.set(bx, by, bz);
-        int grassCol = cfg.biomeColorSync ? BiomeColors.getGrassColor(world, MUT_POS) : 0x68B844;
-        float baseR = ((grassCol >> 16) & 0xFF) / 255.0f;
-        float baseG = ((grassCol >> 8) & 0xFF) / 255.0f;
-        float baseB = (grassCol & 0xFF) / 255.0f;
+        int grassCol = cfg.biomeColorSync ? BiomeColors.getGrassColor(world, MUT_POS) : 0x79C05A;
+        float baseR = Math.min(1.0f, (((grassCol >> 16) & 0xFF) / 255.0f) * 1.04f);
+        float baseG = Math.min(1.0f, (((grassCol >> 8) & 0xFF) / 255.0f) * 1.03f);
+        float baseB = Math.min(1.0f, ((grassCol & 0xFF) / 255.0f) * 1.02f);
 
         if (tint < 0.0f) {
             float t = -tint;
@@ -704,7 +696,7 @@ public class DenseGrassClient implements ClientModInitializer {
         byte skyL = (byte) world.getLightLevel(LightType.SKY, MUT_POS);
         byte blkL = (byte) world.getLightLevel(LightType.BLOCK, MUT_POS);
         int packedLight = cfg.enableNightLighting ? LightmapTextureManager.pack(blkL, skyL) : LightmapTextureManager.MAX_LIGHT_COORDINATE;
-        float shade = cfg.shaderShadowSync ? (0.80f + (skyL / 15.0f) * 0.20f) : 1.0f;
+        float shade = cfg.shaderShadowSync ? (0.86f + (skyL / 15.0f) * 0.14f) : 1.0f;
         float rootMul = 1.0f - MathHelper.clamp(cfg.rootShadow, 0.0f, 0.90f);
 
         boolean blkW = isBlockedSide(world, bx - 1, by + 1, bz);
@@ -767,7 +759,7 @@ public class DenseGrassClient implements ClientModInitializer {
             float pad = Math.max(0.035f, (baseW * cfg.strandWidth * wMult) * 0.75f);
 
             float shadeVar = nextFloat(s, 12);
-            float bladeShade = 0.92f + shadeVar * 0.14f;
+            float bladeShade = 0.94f + shadeVar * 0.12f;
             float warmShift = (shadeVar - 0.5f) * Math.min(0.10f, cfg.hueShiftDeg / 350.0f);
             float bright = Math.min(1.18f, cfg.fieldBrightness * (0.95f + (cfg.tipBrightness - 1.0f) * 0.35f)) * shade * bladeShade;
 
@@ -787,9 +779,9 @@ public class DenseGrassClient implements ClientModInitializer {
             B_BLK_L[idx] = blkL;
             B_PACKED_LIGHT[idx] = packedLight;
 
-            B_R0[idx] = MathHelper.clamp(baseR * rootMul * shade * bladeShade, 0.0f, 1.0f);
-            B_G0[idx] = MathHelper.clamp(baseG * rootMul * shade * bladeShade, 0.0f, 1.0f);
-            B_B0[idx] = MathHelper.clamp(baseB * rootMul * shade * bladeShade, 0.0f, 1.0f);
+            B_R0[idx] = MathHelper.clamp(baseR * rootMul * shade, 0.0f, 1.0f);
+            B_G0[idx] = MathHelper.clamp(baseG * rootMul * shade, 0.0f, 1.0f);
+            B_B0[idx] = MathHelper.clamp(baseB * rootMul * shade, 0.0f, 1.0f);
 
             B_R1[idx] = MathHelper.clamp((baseR * (1.0f + warmShift)) * bright, 0.0f, 1.0f);
             B_G1[idx] = MathHelper.clamp((baseG * (1.0f + Math.abs(warmShift) * 0.45f)) * bright, 0.0f, 1.0f);
@@ -878,17 +870,18 @@ public class DenseGrassClient implements ClientModInitializer {
         float pClearRadSq = pClearRad * pClearRad;
         int styleId = cfg.grassStyle == GrassStyle.BANDED_RIBBON ? 0 : (cfg.grassStyle == GrassStyle.SILK_TAPERED ? 1 : 2);
 
-        float globalGust = 0.78f
-                + 0.24f * MathHelper.sin(tSec * 0.37f)
-                + 0.18f * MathHelper.cos(tSec * 0.79f + 1.4f);
-        float baseWindAngle = 0.52f + MathHelper.sin(tSec * 0.13f) * 0.35f + MathHelper.cos(tSec * 0.27f) * 0.18f;
+        float globalGust = 0.72f
+                + 0.28f * MathHelper.sin(tSec * 0.37f)
+                + 0.20f * MathHelper.cos(tSec * 0.83f + 1.4f)
+                + 0.15f * MathHelper.sin(tSec * 0.19f + 2.7f);
+        float baseWindAngle = 0.52f + MathHelper.sin(tSec * 0.13f) * 0.42f + MathHelper.cos(tSec * 0.29f) * 0.22f;
         float baseWindDirX = MathHelper.cos(baseWindAngle);
         float baseWindDirZ = MathHelper.sin(baseWindAngle);
-        float tBillow1 = tSec * speed * 1.15f;
-        float tBillow2 = tSec * speed * 1.62f;
-        float tWhip = tSec * speed * 4.2f;
-        float tSwirl1 = tSec * 0.34f;
-        float tSwirl2 = tSec * 0.23f;
+        float tPhase1 = tSec * speed * 1.28f;
+        float tPhase2 = tSec * speed * 1.73f;
+        float tWhip = tSec * speed * 4.3f;
+        float tSwirl1 = tSec * 0.41f;
+        float tSwirl2 = tSec * 0.29f;
 
         Identifier activeTex;
         if (shaderOn) {
@@ -954,31 +947,25 @@ public class DenseGrassClient implements ClientModInitializer {
 
                 float by = B_Y[i], w = B_W[i], sinA = B_SIN[i], cosA = B_COS[i];
 
-                float flowBend = MathHelper.sin(bx * 0.14f - bz * 0.19f + tSwirl1) * 2.2f
-                               + MathHelper.cos(bx * 0.11f + bz * 0.21f - tSwirl2) * 1.7f;
-                float waveAxis1 = bx * baseWindDirX + bz * baseWindDirZ;
-                float waveAxis2 = bx * (-baseWindDirZ * 0.65f + baseWindDirX * 0.75f) + bz * (baseWindDirX * 0.65f + baseWindDirZ * 0.75f);
+                float swirl = MathHelper.sin(bx * 0.21f - bz * 0.27f + tSwirl1) * 2.4f
+                            + MathHelper.cos(bx * 0.16f + bz * 0.33f - tSwirl2) * 1.9f;
+                float steadyLean = strength * 0.34f * globalGust;
+                float surge = 0.5f + 0.5f * MathHelper.sin((bx * 0.48f + bz * 0.37f + swirl) - tPhase1);
+                float micro = Math.max(0.0f, MathHelper.sin((bx * 1.07f - bz * 0.81f - swirl * 0.6f) - tPhase2 + B_PHASE[i] * 0.35f)) * (strength * 0.36f);
+                float gustPush = ((surge * surge) * (strength * 0.58f) + micro) * globalGust;
 
-                float roller1 = 0.5f + 0.5f * MathHelper.sin(waveAxis1 * 0.34f + flowBend - tBillow1);
-                float roller2 = 0.5f + 0.5f * MathHelper.sin(waveAxis2 * 0.62f - flowBend * 0.6f - tBillow2 + B_PHASE[i] * 0.18f);
-                float billowCrest = roller1 * roller1 * 0.75f + roller2 * roller2 * 0.35f;
+                float windDirX = baseWindDirX + swirl * 0.08f;
+                float windDirZ = baseWindDirZ - swirl * 0.08f;
 
-                float steadyLean = strength * 0.36f * globalGust;
-                float gustPush = billowCrest * (strength * 0.85f) * globalGust;
-
-                float localAngle = baseWindAngle + MathHelper.sin(bx * 0.12f + bz * 0.15f + tSwirl1) * 0.28f;
-                float windDirX = MathHelper.cos(localAngle);
-                float windDirZ = MathHelper.sin(localAngle);
-
-                float whipPhase = tWhip + B_PHASE[i] + (bx + bz) * 1.1f;
-                float flutAmp = flutter * (0.35f + billowCrest * globalGust) * h;
+                float whipPhase = tWhip + B_PHASE[i] + (bx + bz) * 1.2f;
+                float flutAmp = flutter * (0.40f + surge * globalGust) * h;
                 float flutX = MathHelper.sin(whipPhase) * flutAmp;
                 float flutZ = MathHelper.cos(whipPhase) * flutAmp;
 
                 float totalWind = steadyLean + gustPush;
-                float bendX = (cosA * B_LEAN[i] * 0.55f + totalWind * windDirX) * h;
-                float bendZ = (sinA * B_LEAN[i] * 0.55f + totalWind * windDirZ) * h;
-                float squash = Math.min(0.52f, totalWind * 0.36f + (isRaining ? 0.08f : 0.0f));
+                float bendX = (cosA * B_LEAN[i] * 0.65f + totalWind * windDirX) * h;
+                float bendZ = (sinA * B_LEAN[i] * 0.65f + totalWind * windDirZ) * h;
+                float squash = Math.min(0.42f, totalWind * 0.32f + (isRaining ? 0.08f : 0.0f));
 
                 float lightMul = 1.0f;
                 if (doNight) {
@@ -988,7 +975,7 @@ public class DenseGrassClient implements ClientModInitializer {
                     lightMul = 0.18f + 0.82f * rawL;
                 }
 
-                float sheen = 1.0f + billowCrest * sheenStr * 0.32f * skyDarkness;
+                float sheen = 1.0f + gustPush * sheenStr * 0.25f * skyDarkness;
                 float r0 = B_R0[i] * lightMul;
                 float g0 = B_G0[i] * lightMul;
                 float b0 = B_B0[i] * lightMul;
