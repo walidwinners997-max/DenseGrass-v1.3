@@ -3,120 +3,127 @@ package com.lembanss.densegrass.config;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import net.fabricmc.loader.api.FabricLoader;
-import java.io.File;
-import java.nio.charset.StandardCharsets;
+
 import java.nio.file.Files;
+import java.nio.file.Path;
 
 public class DenseGrassConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    public static DenseGrassConfig INSTANCE = load();
+    private static final Path CONFIG_PATH = FabricLoader.getInstance().getConfigDir().resolve("densegrass.json");
+    private static DenseGrassConfig INSTANCE;
 
     public enum GrassStyle {
-        BANDED_RIBBON,
-        SILK_TAPERED,
-        WILD_MEADOW
+        RIBBON,
+        TAPERED,
+        MEADOW,
+        CLASSIC
     }
 
-    // 1. Visual Shape
+    public enum WindMode {
+        SMOOTH_WIND,
+        HARSH_WIND,
+        CARPET_SWEEP,
+        REALISTIC_WIND
+    }
+
+    public enum GrassVibe {
+        SUMMER,
+        SPRING,
+        AUTUMN,
+        WINTERED
+    }
+
+    // Master Toggle & Vanilla Replace
     public boolean enabled = true;
-    public GrassStyle grassStyle = GrassStyle.SILK_TAPERED;
-    public int strandsPerBlock = 100;
-    public float strandHeight = 1.00f;
-    public float strandWidth = 1.05f;
-    public float heightVariance = 40.0f;
-    public float meadowSparsity = 0.00f;
-    public int viewRadiusBlocks = 36;
     public boolean replaceVanillaGrass = true;
+    public int viewRadiusBlocks = 32;
 
-    // 2. Color & Lighting
-    public float rootShadow = 0.35f;
-    public float tipColorReach = 0.25f;
-    public float colorTint = 0.00f;
-    public float fieldBrightness = 1.00f;
-    public float tipBrightness = 1.12f;
-    public int hueShiftDeg = 10;
-    public float gradientCurve = 1.10f;
-    public boolean biomeColorSync = true;
-    public boolean shaderShadowSync = true;
-    public boolean enableNightLighting = true;
+    // 1. Grass Customization
+    public float strandHeight = 1.00f;
+    public float strandWidth = 1.00f;
+    public float heightVariance = 45.0f;
+    public int strandsPerBlock = 96;
+    public GrassStyle grassStyle = GrassStyle.TAPERED;
 
-    // 3. Wind Motion
-    public float rippleStrength = 0.35f;
-    public float rippleSpeed = 0.45f;
-    public float tipFlutter = 0.30f;
-    public float windSheen = 0.25f;
+    // 2. Lighting and Color
+    public float grassUniformity = 0.85f;
+    public float grassColor = 0.00f;
+    public float grassRoot = 0.45f;
+    public float tipColor = 0.45f;
 
-    // 4. Physics & Immersion
-    public boolean carvedFootpath = true;
-    public float trampleForce = 0.85f;
-    public float pathRecoverySec = 6.0f;
-    public float pathWidth = 0.45f;
-    public boolean antiClipping = true;
-    public boolean enableDirtDust = true;
-    public float grassRustleVolume = 0.25f;
+    // 3. Grass Movement
+    public WindMode grassWind = WindMode.REALISTIC_WIND;
+    public float moveSpeed = 0.50f;
+    public float moveStrength = 0.55f;
+
+    // 4. Effects & Audio
+    public boolean grassParticles = true;
+    public GrassVibe grassVibe = GrassVibe.SUMMER;
+    public float grassMovingSound = 0.25f;
+    public float grassWalkingSound = 0.45f;
+    public boolean footprints = true;
+    public float footprintsDuration = 7.0f;
 
     public static DenseGrassConfig get() {
-        if (INSTANCE == null) INSTANCE = load();
+        if (INSTANCE == null) {
+            load();
+        }
         return INSTANCE;
     }
 
+    public static void load() {
+        try {
+            if (Files.exists(CONFIG_PATH)) {
+                String json = Files.readString(CONFIG_PATH);
+                DenseGrassConfig loaded = GSON.fromJson(json, DenseGrassConfig.class);
+                if (loaded != null) {
+                    if (loaded.grassStyle == null) loaded.grassStyle = GrassStyle.TAPERED;
+                    if (loaded.grassWind == null) loaded.grassWind = WindMode.REALISTIC_WIND;
+                    if (loaded.grassVibe == null) loaded.grassVibe = GrassVibe.SUMMER;
+                    INSTANCE = loaded;
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {}
+        INSTANCE = new DenseGrassConfig();
+        save();
+    }
+
+    public static void save() {
+        if (INSTANCE == null) return;
+        try {
+            Files.createDirectories(CONFIG_PATH.getParent());
+            Files.writeString(CONFIG_PATH, GSON.toJson(INSTANCE));
+        } catch (Throwable ignored) {}
+    }
+
     public DenseGrassConfig copy() {
-        return GSON.fromJson(GSON.toJson(this), DenseGrassConfig.class);
+        DenseGrassConfig c = new DenseGrassConfig();
+        c.copyFrom(this);
+        return c;
     }
 
     public void copyFrom(DenseGrassConfig o) {
         this.enabled = o.enabled;
-        this.grassStyle = o.grassStyle;
-        this.strandsPerBlock = o.strandsPerBlock;
+        this.replaceVanillaGrass = o.replaceVanillaGrass;
+        this.viewRadiusBlocks = o.viewRadiusBlocks;
         this.strandHeight = o.strandHeight;
         this.strandWidth = o.strandWidth;
         this.heightVariance = o.heightVariance;
-        this.meadowSparsity = o.meadowSparsity;
-        this.viewRadiusBlocks = o.viewRadiusBlocks;
-        this.replaceVanillaGrass = o.replaceVanillaGrass;
-        this.rootShadow = o.rootShadow;
-        this.tipColorReach = o.tipColorReach;
-        this.colorTint = o.colorTint;
-        this.fieldBrightness = o.fieldBrightness;
-        this.tipBrightness = o.tipBrightness;
-        this.hueShiftDeg = o.hueShiftDeg;
-        this.gradientCurve = o.gradientCurve;
-        this.biomeColorSync = o.biomeColorSync;
-        this.shaderShadowSync = o.shaderShadowSync;
-        this.enableNightLighting = o.enableNightLighting;
-        this.rippleStrength = o.rippleStrength;
-        this.rippleSpeed = o.rippleSpeed;
-        this.tipFlutter = o.tipFlutter;
-        this.windSheen = o.windSheen;
-        this.carvedFootpath = o.carvedFootpath;
-        this.trampleForce = o.trampleForce;
-        this.pathRecoverySec = o.pathRecoverySec;
-        this.pathWidth = o.pathWidth;
-        this.antiClipping = o.antiClipping;
-        this.enableDirtDust = o.enableDirtDust;
-        this.grassRustleVolume = o.grassRustleVolume;
-    }
-
-    public static DenseGrassConfig load() {
-        try {
-            File file = FabricLoader.getInstance().getConfigDir().resolve("densegrass.json").toFile();
-            if (file.exists() && file.length() > 5) {
-                String json = Files.readString(file.toPath(), StandardCharsets.UTF_8);
-                DenseGrassConfig cfg = GSON.fromJson(json, DenseGrassConfig.class);
-                if (cfg != null) {
-                    if (cfg.grassStyle == null) cfg.grassStyle = GrassStyle.SILK_TAPERED;
-                    return cfg;
-                }
-            }
-        } catch (Throwable ignored) {}
-        return new DenseGrassConfig();
-    }
-
-    public void save() {
-        try {
-            File file = FabricLoader.getInstance().getConfigDir().resolve("densegrass.json").toFile();
-            if (file.getParentFile() != null) file.getParentFile().mkdirs();
-            Files.writeString(file.toPath(), GSON.toJson(this), StandardCharsets.UTF_8);
-        } catch (Throwable ignored) {}
+        this.strandsPerBlock = o.strandsPerBlock;
+        this.grassStyle = o.grassStyle;
+        this.grassUniformity = o.grassUniformity;
+        this.grassColor = o.grassColor;
+        this.grassRoot = o.grassRoot;
+        this.tipColor = o.tipColor;
+        this.grassWind = o.grassWind;
+        this.moveSpeed = o.moveSpeed;
+        this.moveStrength = o.moveStrength;
+        this.grassParticles = o.grassParticles;
+        this.grassVibe = o.grassVibe;
+        this.grassMovingSound = o.grassMovingSound;
+        this.grassWalkingSound = o.grassWalkingSound;
+        this.footprints = o.footprints;
+        this.footprintsDuration = o.footprintsDuration;
     }
 }
