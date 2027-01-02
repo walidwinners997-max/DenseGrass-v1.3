@@ -984,28 +984,32 @@ public class DenseGrassClient implements ClientModInitializer {
         float rB = r0 + (r1 - r0) * m2, gB = g0 + (g1 - g0) * m2, bB = b0 + (b1 - b0) * m2;
 
         if (lod == 2) {
-            float rMid = (r0 + rA + rB) * 0.333f, gMid = (g0 + gA + gB) * 0.333f, bMid = (b0 + bA + bB) * 0.333f;
-            buf.vertex(mat, bx - px, by, bz - pz).texture(0.05f, 0.98f).color(rMid, gMid, bMid, 1.0f);
-            buf.vertex(mat, bx + px, by, bz + pz).texture(0.95f, 0.98f).color(rMid, gMid, bMid, 1.0f);
-            buf.vertex(mat, bx + bendX + flutX + px * w3, by + h, bz + bendZ + flutZ + pz * w3).texture(0.95f, 0.02f).color(r1, g1, b1, 1.0f);
-            buf.vertex(mat, bx + bendX + flutX - px * w3, by + h, bz + bendZ + flutZ - pz * w3).texture(0.05f, 0.02f).color(r1, g1, b1, 1.0f);
+            float mTip = 0.28f + 0.72f * m2;
+            float rTip = r0 + (r1 - r0) * mTip, gTip = g0 + (g1 - g0) * mTip, bTip = b0 + (b1 - b0) * mTip;
+            float rBase = (r0 + rA) * 0.5f, gBase = (g0 + gA) * 0.5f, bBase = (b0 + bA) * 0.5f;
+            buf.vertex(mat, bx - px, by, bz - pz).texture(0.05f, 0.98f).color(rBase, gBase, bBase, 1.0f);
+            buf.vertex(mat, bx + px, by, bz + pz).texture(0.95f, 0.98f).color(rBase, gBase, bBase, 1.0f);
+            buf.vertex(mat, bx + bendX + flutX + px * w3, by + h, bz + bendZ + flutZ + pz * w3).texture(0.95f, 0.02f).color(rTip, gTip, bTip, 1.0f);
+            buf.vertex(mat, bx + bendX + flutX - px * w3, by + h, bz + bendZ + flutZ - pz * w3).texture(0.05f, 0.02f).color(rTip, gTip, bTip, 1.0f);
             return;
         }
 
         if (lod == 1) {
             float xm = bx + bendX * 0.42f, ym = by + h * 0.55f, zm = bz + bendZ * 0.42f;
             float xt = bx + bendX + flutX, yt = by + h,         zt = bz + bendZ + flutZ;
-            float rLo = (r0 + rA) * 0.5f, gLo = (g0 + gA) * 0.5f, bLo = (b0 + bA) * 0.5f;
+            float rBase = (r0 + rA) * 0.5f, gBase = (g0 + gA) * 0.5f, bBase = (b0 + bA) * 0.5f;
+            float mTip1 = 0.56f + 0.44f * m2;
+            float rTip1 = r0 + (r1 - r0) * mTip1, gTip1 = g0 + (g1 - g0) * mTip1, bTip1 = b0 + (b1 - b0) * mTip1;
 
-            buf.vertex(mat, bx - px, by, bz - pz).texture(0.05f, 0.98f).color(rLo, gLo, bLo, 1.0f);
-            buf.vertex(mat, bx + px, by, bz + pz).texture(0.95f, 0.98f).color(rLo, gLo, bLo, 1.0f);
+            buf.vertex(mat, bx - px, by, bz - pz).texture(0.05f, 0.98f).color(rBase, gBase, bBase, 1.0f);
+            buf.vertex(mat, bx + px, by, bz + pz).texture(0.95f, 0.98f).color(rBase, gBase, bBase, 1.0f);
             buf.vertex(mat, xm + px * w2, ym, zm + pz * w2).texture(0.95f, 0.45f).color(rB, gB, bB, 1.0f);
             buf.vertex(mat, xm - px * w2, ym, zm - pz * w2).texture(0.05f, 0.45f).color(rB, gB, bB, 1.0f);
 
             buf.vertex(mat, xm - px * w2, ym, zm - pz * w2).texture(0.05f, 0.45f).color(rB, gB, bB, 1.0f);
             buf.vertex(mat, xm + px * w2, ym, zm + pz * w2).texture(0.95f, 0.45f).color(rB, gB, bB, 1.0f);
-            buf.vertex(mat, xt + px * w3, yt, zt + pz * w3).texture(0.95f, 0.02f).color(r1, g1, b1, 1.0f);
-            buf.vertex(mat, xt - px * w3, yt, zt - pz * w3).texture(0.05f, 0.02f).color(r1, g1, b1, 1.0f);
+            buf.vertex(mat, xt + px * w3, yt, zt + pz * w3).texture(0.95f, 0.02f).color(rTip1, gTip1, bTip1, 1.0f);
+            buf.vertex(mat, xt - px * w3, yt, zt - pz * w3).texture(0.05f, 0.02f).color(rTip1, gTip1, bTip1, 1.0f);
             return;
         }
 
